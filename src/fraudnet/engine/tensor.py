@@ -250,9 +250,6 @@ class Tensor:
         value = np.tanh(self.data)
 
         def backward(grad: np.ndarray) -> None:
-
-            # d(sigmoid)/dx = sigmoid * (1 - sigmoid)
-
             #  using d(tanh x)/dx = 1 - tanh(x)^2
             self._accumulate(grad * (1 - value**2))
 

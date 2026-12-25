@@ -4,26 +4,28 @@ Progress record for the first milestone of the plan in [ADR 001](adr/001-build-t
 
 ## Status
 
-Built, reviewed and tested on 2026-12-22. Two small pieces are deliberately left unwritten (see Open items).
+Built, reviewed and tested on 2026-12-22. The two small pieces that were deliberately left unwritten as exercises, `Tensor.tanh` and the momentum branch of `SGD.step`, were written by the repository author on 2026-12-24. No open items remain.
 
 ## Phases
 
 | Phase | State |
 |---|---|
 | Project scaffold: package layout, dependencies, lint configuration | Done |
-| Automatic differentiation (`tensor.py`) | Done, except `tanh` |
+| Automatic differentiation (`tensor.py`) | Done (`tanh` added on 2026-12-24) |
 | Loss (`losses.py`): binary cross-entropy from logits with a positive-class weight | Done |
 | Layers (`nn.py`): Linear, ReLU, Sequential, MLP | Done |
-| Optimisers (`optim.py`): SGD and Adam | Done, except SGD momentum |
+| Optimisers (`optim.py`): SGD and Adam | Done (SGD momentum added on 2026-12-24) |
 | Numerical gradient checker (`gradcheck.py`) | Done |
 | Tests: forward values, gradient checks, PyTorch parity, a learning test | Done |
 | Independent review, and fixes for what it found | Done |
 
 ## Evidence
 
-Command: `python -m pytest -q`, run on 2026-12-22 with Python 3.12.1, NumPy 2.5.5 and PyTorch 2.14.1 (CUDA 12.6 build).
+Command: `python -m pytest -q`, run on 2026-12-24 with Python 3.12.1, NumPy 2.5.5 and PyTorch 2.14.1 (CUDA 12.6 build).
 
-Result: 115 passed, 3 expected failures. The three expected failures are the tests for the two open items below. `ruff check` and `ruff format --check` report no findings.
+Result: 118 passed, with no expected failures and none skipped. `ruff check` and `ruff format --check` report no findings.
+
+The earlier run, on 2026-12-22 with the same versions, gave 115 passed and 3 expected failures. Those three were the tests for the two exercises, which now run as ordinary tests and pass.
 
 What the passing tests establish:
 
@@ -32,6 +34,8 @@ What the passing tests establish:
 - SGD and Adam agree with PyTorch after each of 25 consecutive steps, at the same tolerance. Adam is checked with default settings, with weight decay, and with non-default betas and epsilon. Both optimisers are also checked with a parameter that has no gradient for the first three steps.
 - The loss matches PyTorch at logits of plus and minus 800 without overflow, where the textbook formula returns infinity, and for targets between 0 and 1.
 - A network with two hidden layers learns a circular class boundary to above 95% training accuracy, and a single linear layer trained the same way stays below 80%.
+- `Tensor.tanh` returns the plain NumPy value for six inputs between -3 and 20, and its gradient equals a numerical gradient on a 3 by 4 input.
+- SGD with a momentum of 0.9 agrees with a hand-written reference after 10 consecutive steps, to a relative tolerance of 1e-12. Unlike plain SGD and Adam, the momentum branch is not compared with PyTorch.
 
 What they do not establish: anything about real transaction data, generalisation to unseen data, or speed. None of that has been measured yet.
 
@@ -62,13 +66,17 @@ Two limits on this evidence. The fixes were verified by the tests and the plante
 
 ## Open items
 
-| Item | Owner | Where |
-|---|---|---|
-| Exercise 1: write `Tensor.tanh` (forward and backward) | Repository author | `src/fraudnet/engine/tensor.py` |
-| Exercise 2: write the momentum branch of `SGD.step` | Repository author | `src/fraudnet/engine/optim.py` |
-| Remove the expected-failure markers once both pass | Repository author | `tests/engine/test_exercises.py` |
+None. The three items that were open on 2026-12-22 were closed on 2026-12-24 in commit `372d32c`.
 
-Neither exercise blocks milestone 2: the network uses ReLU and trains with Adam.
+| Item | Owner | Where | State |
+|---|---|---|---|
+| Exercise 1: write `Tensor.tanh` (forward and backward) | Repository author | `src/fraudnet/engine/tensor.py` | Done |
+| Exercise 2: write the momentum branch of `SGD.step` | Repository author | `src/fraudnet/engine/optim.py` | Done |
+| Remove the expected-failure markers once both pass | Repository author | `tests/engine/test_exercises.py` | Done |
+
+One limit on this evidence. The exercise code was written after the independent review and the planted-bug run described under Review, so neither covers it. Its evidence is the three exercise tests listed under Evidence.
+
+Milestone 2 does not depend on either exercise: the network uses ReLU and trains with Adam.
 
 ## Next
 
