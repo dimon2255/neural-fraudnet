@@ -47,7 +47,14 @@ class SGD(Optimizer):
                 #     param    = param - lr * velocity
                 # `self.velocity[i]` is the velocity for `self.params[i]`.
                 # The test in tests/engine/test_exercises.py tells you when it is right.
-                raise NotImplementedError("Exercise 2: implement SGD momentum")
+
+                velocity = self.momentum * self.velocity[i] + p.grad
+                param = p.data - self.lr * velocity
+
+                self.velocity[i] = velocity
+                p.data = param
+
+                continue
             p.data -= self.lr * p.grad
 
 
