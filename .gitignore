@@ -13,8 +13,9 @@ dist/
 .vscode/
 .idea/
 
-# Data and training output are never committed
-data/
-runs/
+# Data and training output are never committed. The leading slash limits each
+# rule to the top-level folder, so the `fraudnet.data` package is still tracked.
+/data/
+/runs/
 *.pt
 *.npz
