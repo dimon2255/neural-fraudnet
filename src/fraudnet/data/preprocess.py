@@ -45,7 +45,11 @@ def time_of_day_features(seconds: np.ndarray) -> np.ndarray:
     `np.column_stack` joins two columns.
     The tests in tests/test_exercises_3_and_4.py tell you when it is right.
     """
-    raise NotImplementedError("Exercise 3: implement time_of_day_features")
+
+    reduced = seconds % SECONDS_PER_DAY
+    angle = 2 * np.pi * reduced / SECONDS_PER_DAY
+
+    return np.column_stack((np.sin(angle), np.cos(angle)))
 
 
 def feature_names(time_of_day: bool = False) -> tuple[str, ...]:

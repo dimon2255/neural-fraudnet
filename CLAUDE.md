@@ -74,7 +74,7 @@ Each milestone deliberately leaves two small functions for the repository's auth
 - Exercises are switched off by default (a flag such as `--patience`), so nothing else depends on them. The code around each one is written and tested separately; for example, the tests of `fit` replace `should_stop` with a stand-in.
 - When the author finishes one, its tests report `XPASS`: remove the marker, and update the Open items table in that milestone's progress record.
 
-The open exercises are listed under Open items in the newest `docs/PROGRESS-m<N>-*.md`. At the time of writing they are `time_of_day_features` in `data/preprocess.py` and `should_stop` in `training.py`, tested in `tests/test_exercises_3_and_4.py`.
+The open exercises are listed under Open items in the newest `docs/PROGRESS-m<N>-*.md`. At the time of writing one is open: `should_stop` in `training.py`, tested in `tests/test_exercises_3_and_4.py`. The other exercise in that file, `time_of_day_features` in `data/preprocess.py`, is written and its tests run as ordinary tests.
 
 ## Tests
 

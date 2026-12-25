@@ -11,9 +11,6 @@ import pytest
 from fraudnet.data.preprocess import SECONDS_PER_DAY, build_features, time_of_day_features
 from fraudnet.training import should_stop
 
-exercise_3 = pytest.mark.xfail(
-    raises=NotImplementedError, reason="Exercise 3: time_of_day_features is not written yet"
-)
 exercise_4 = pytest.mark.xfail(
     raises=NotImplementedError, reason="Exercise 4: should_stop is not written yet"
 )
@@ -21,7 +18,6 @@ exercise_4 = pytest.mark.xfail(
 # ------------------------------------------------------------------ exercise 3
 
 
-@exercise_3
 def test_time_of_day_is_two_columns_on_the_unit_circle():
     seconds = np.linspace(0.0, 2.5 * SECONDS_PER_DAY, 500)
 
@@ -31,7 +27,6 @@ def test_time_of_day_is_two_columns_on_the_unit_circle():
     np.testing.assert_allclose((features**2).sum(axis=1), 1.0, rtol=1e-12)
 
 
-@exercise_3
 def test_time_of_day_at_the_quarter_points_of_the_day():
     hours = np.array([0.0, 6.0, 12.0, 18.0])
 
@@ -42,7 +37,6 @@ def test_time_of_day_at_the_quarter_points_of_the_day():
     np.testing.assert_allclose(features[:, 1], [1.0, 0.0, -1.0, 0.0], atol=1e-12)
 
 
-@exercise_3
 def test_the_same_time_on_another_day_gives_the_same_features():
     seconds = np.array([0.0, 3_600.0, 40_000.0, 86_399.0])
 
@@ -51,14 +45,12 @@ def test_the_same_time_on_another_day_gives_the_same_features():
     )
 
 
-@exercise_3
 def test_just_before_and_just_after_midnight_are_close():
     before, after = time_of_day_features(np.array([SECONDS_PER_DAY - 60.0, 60.0]))
 
     assert np.linalg.norm(before - after) < 0.01  # two minutes apart on a 24-hour circle
 
 
-@exercise_3
 def test_build_features_appends_the_two_columns_when_asked(make_transactions):
     transactions = make_transactions(rows=40)
 

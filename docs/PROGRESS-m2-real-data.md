@@ -8,7 +8,7 @@ Built, reviewed and tested on 2026-12-24. The from-scratch network now trains on
 
 The headline result is a plain one. On the validation part, the network ranks frauds no better than a single linear layer trained the same way: an average precision of 0.859 against 0.856, a difference well inside the noise. Both are far above chance, which is 0.002. The network does catch more frauds at the default cut-off, at the price of some false alarms. [ADR 001](adr/001-build-the-network-twice.md) committed to reporting comparisons as they come out, and this is the first one.
 
-Two small pieces are deliberately left unwritten as exercises (see Open items). Neither is needed for the results below.
+Two small pieces were deliberately left unwritten as exercises (see Open items). The repository author wrote the first, the time-of-day feature, on 2026-12-25; what it changed is under Results. The second, the early-stopping rule, is still open. Neither is needed for the headline result above.
 
 ## Phases
 
@@ -17,7 +17,7 @@ Two small pieces are deliberately left unwritten as exercises (see Open items). 
 | Choose the dataset and record the decision ([ADR 003](adr/003-dataset.md)) | Done |
 | Download with a checksum, and load with format checks (`data/creditcard.py`) | Done |
 | Split by time (`data/split.py`) | Done |
-| Features and scaling (`data/preprocess.py`, `data/pipeline.py`) | Done, except the time-of-day feature |
+| Features and scaling (`data/preprocess.py`, `data/pipeline.py`) | Done. The time-of-day feature, exercise 3, was written on 2026-12-25 |
 | Mini-batches and the epoch loop (`data/batches.py`, `training.py`) | Done, except the early-stopping rule |
 | Average precision and confusion counts (`metrics.py`) | Done |
 | Command-line training script (`train_engine.py`) | Done |
@@ -64,11 +64,28 @@ Three things this showed:
 
 Because the default settings were chosen by looking at the validation part, the validation figures above are slightly optimistic for those settings. The test part was kept out of every one of these comparisons so that milestone 4 can give a figure that is not.
 
+### Time of day as a feature (exercise 3)
+
+With `--time-of-day` the network is given two more columns, the sine and the cosine of each transaction's position in the 24-hour cycle, which makes 31 features. It was trained five times on 2026-12-25, with seeds 0 to 4 and the default settings otherwise. The figures are for the validation part.
+
+| Model | Average precision, mean of 5 seeds | Lowest and highest seed | Frauds caught at probability 0.5, of 96 | False alarms at probability 0.5 |
+|---|---|---|---|---|
+| Network, 29 features (the first row of the results table) | 0.859 | 0.852 to 0.862 | 78 to 79 | 7 to 15 |
+| Network, 31 features, with the time of day | 0.860 | 0.854 to 0.866 | 79 to 80 | 10 to 13 |
+
+The two columns make no measurable difference. Seed by seed, the change in average precision runs from -0.002 to +0.004, which is smaller than the spread of 0.01 between seeds and far smaller than the bootstrap interval for one run given above. No bootstrap was run for this comparison.
+
+Why they do not help was not investigated. One possible reason, which is a guess and not a finding: the training part covers a single day, so the network sees each time of day only once.
+
+The flag stays off by default, so every other figure in this record is for 29 features.
+
 ## Evidence
 
-Command: `python -m pytest -q`, run on 2026-12-24 with Python 3.12.1, NumPy 2.5.5 and PyTorch 2.14.1 (CUDA 12.6 build), with the dataset file present.
+Command: `python -m pytest -q`, run on 2026-12-25 with Python 3.12.1, NumPy 2.5.5 and PyTorch 2.14.1 (CUDA 12.6 build), with the dataset file present.
 
-Result: 228 passed and 18 expected failures, none skipped. The 18 expected failures are the tests for the two exercises. `ruff check` and `ruff format --check` report no findings.
+Result: 233 passed and 13 expected failures, none skipped. The 13 expected failures are the tests for exercise 4, which is not written yet. `ruff check` and `ruff format --check` report no findings.
+
+The earlier run, on 2026-12-24 with the same versions, gave 228 passed and 18 expected failures. Five of those 18 were the tests for exercise 3, which now run as ordinary tests and pass.
 
 What the passing tests establish:
 
@@ -80,6 +97,7 @@ What the passing tests establish:
 - **Average precision matches its definition.** It equals a slow, direct implementation of the definition on five random cases with tied scores, and hand-worked values on four small cases.
 - **The training loop learns and repeats.** On a synthetic problem with 3% positives it reaches an average precision above 0.8 on held-out rows, where a model with no hidden layer stays below 0.4. The same seed reproduces a run exactly.
 - **The saved model is the measured model.** Reloading `model.npz` and scoring the validation rows gives exactly the average precision, loss and counts at probability 0.5 written to `metrics.json`. This holds without early stopping, where the last epoch is kept, and with it, where the best epoch is kept.
+- **The time-of-day columns place each transaction on the 24-hour circle.** The squares of each row's two values sum to 1. Hours 0, 6, 12 and 18 land on the four quarter points, with the sine in the first column and the cosine in the second. The same time one day later gives the same values, and one minute before and one minute after the start of a day land close together. `build_features` appends exactly these two columns after the other 29.
 - **The facts in ADR 003 hold for the real file**: its checksum, 284,807 rows, 492 frauds, the time range and ordering, the duplicate counts, and the size and fraud count of each part of the split. These six tests are skipped when the file is absent.
 
 Commands for the results table, run from the repository root on 2026-12-24:
@@ -88,6 +106,12 @@ Commands for the results table, run from the repository root on 2026-12-24:
 python -m fraudnet.data.creditcard
 for seed in 0 1 2 3 4; do python -m fraudnet.train_engine --seed $seed --run-dir runs/network-seed$seed; done
 for seed in 0 1 2 3 4; do python -m fraudnet.train_engine --hidden --seed $seed --run-dir runs/linear-seed$seed; done
+```
+
+Command for the time-of-day table, run on 2026-12-25:
+
+```bash
+for seed in 0 1 2 3 4; do python -m fraudnet.train_engine --time-of-day --seed $seed --run-dir runs/time-of-day-seed$seed; done
 ```
 
 Each run takes about five seconds and prints its average precision and its counts at probability 0.5; the same figures are in its `metrics.json`.
@@ -126,6 +150,7 @@ Limits on this evidence:
 
 - The fixes were verified by the tests and the planted-bug run, and were not sent back for a second independent review.
 - The planted-bug script was a one-off run outside the repository; it is not part of the test suite.
+- The time-of-day function was written after the review and the planted-bug run, so neither covers it. Its evidence is the five tests described under Evidence.
 - The reviewer did not read the README, this record or the diagrams, and did not verify the licence wording or the figures for the three datasets that were not chosen.
 - Average precision was checked against a direct implementation of its definition, by the tests and separately by the reviewer, and not against scikit-learn, which is not installed.
 
@@ -142,22 +167,21 @@ Limits on this evidence:
 
 ## Open items
 
-| Item | Owner | Where |
-|---|---|---|
-| Exercise 3: write `time_of_day_features` (two columns placing each transaction on the 24-hour circle) | Repository author | `src/fraudnet/data/preprocess.py` |
-| Exercise 4: write `should_stop` (the early-stopping rule) | Repository author | `src/fraudnet/training.py` |
-| Remove the expected-failure markers once both pass | Repository author | `tests/test_exercises_3_and_4.py` |
+| Item | Owner | Where | Status |
+|---|---|---|---|
+| Exercise 3: write `time_of_day_features` (two columns placing each transaction on the 24-hour circle) | Repository author | `src/fraudnet/data/preprocess.py` | Done on 2026-12-25 |
+| Exercise 4: write `should_stop` (the early-stopping rule) | Repository author | `src/fraudnet/training.py` | Open |
+| Remove the expected-failure markers once both pass | Repository author | `tests/test_exercises_3_and_4.py` | Done for exercise 3, open for exercise 4 |
 
-Neither exercise blocks milestone 3. Each is switched on by a flag of the training script that is off by default: `--time-of-day` for exercise 3 and `--patience` for exercise 4. The code around both is already written and tested: `build_features` appends the two columns, and `fit` stops when the rule says so and restores the weights of the best epoch.
+Exercise 4 does not block milestone 3. Each exercise is switched on by a flag of the training script that is off by default: `--time-of-day` for exercise 3 and `--patience` for exercise 4. The code around both is already written and tested: `build_features` appends the two columns, and `fit` stops when the rule says so and restores the weights of the best epoch.
 
-Once written, each exercise can be tried on the real data:
+Exercise 3 has been tried on the real data; see "Time of day as a feature" under Results. Once exercise 4 is written, it can be tried too:
 
 ```bash
-python -m fraudnet.train_engine --time-of-day
 python -m fraudnet.train_engine --weight-decay 0 --epochs 40 --patience 5
 ```
 
-The second command is the overfitting run from Results with early stopping added, which is the case the rule exists for.
+That command is the overfitting run from Results with early stopping added, which is the case the rule exists for.
 
 ## Next
 
