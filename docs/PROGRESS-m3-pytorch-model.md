@@ -282,6 +282,7 @@ What the confirmation did not cover: this record beyond the test counts and the 
 - **The two loaders ask for PyTorch's restricted mode by name.** It is the default in the version used here, and a default can change.
 - **A schedule's factor is turned into a plain number before PyTorch sees it.** Otherwise a solution of exercise 6 written with NumPy would put a NumPy number into the checkpoint, which the restricted loader refuses.
 - **The exercise tests live with the other PyTorch tests**, in `tests/pytorch/`, so that everything in that folder has one rule: it is skipped when PyTorch is not installed.
+- **The tests now also run on GitHub, on every pull request and every push to `main`** (`.github/workflows/ci.yml`). There are two jobs, because the project has two sets of dependencies. One installs only what `pyproject.toml` lists, checks that PyTorch is absent, and runs the lint checks and the tests; that holds the rule that the engine, the data code and `train_engine` need NumPy alone. The other adds the CPU build of PyTorch and first checks that it imports, since the PyTorch tests would otherwise skip themselves and the job would pass having tested nothing. Neither job has the dataset or a graphics processor.
 
 ## Open items
 
