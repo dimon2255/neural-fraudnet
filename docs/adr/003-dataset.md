@@ -64,7 +64,7 @@ The frauds in the test part were also counted for both cuts: 115 with the chosen
 
 **Why the logarithm of the amount.** Amounts are very uneven: the median is 22 and the largest is over 25,000. The logarithm of one plus the amount brings them into a range comparable with the other features.
 
-**Why time is not a feature.** Every validation and test row has a later time than any training row, so the network would be asked about values it has never seen. The time of day does repeat, and adding it as a feature is left as an exercise for the repository author.
+**Why time is not a feature.** Every validation and test row has a later time than any training row, so the network would be asked about values it has never seen. The time of day does repeat, and adding it as a feature was left as an exercise for the repository author. It was added on 2026-12-25 behind the `--time-of-day` flag, which is off by default, and made no measurable difference on the validation part; the figures are in the [milestone 2 progress record](../PROGRESS-m2-real-data.md).
 
 **Why the duplicates stay.** The file gives no way to tell a recording error from a transaction that really was repeated. Identical rows share a time value, so the split never places copies of one row in two parts, and they cannot leak between training and measurement.
 

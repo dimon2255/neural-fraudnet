@@ -8,7 +8,7 @@ Built, reviewed and tested on 2026-12-24. The from-scratch network now trains on
 
 The headline result is a plain one. On the validation part, the network ranks frauds no better than a single linear layer trained the same way: an average precision of 0.859 against 0.856, a difference well inside the noise. Both are far above chance, which is 0.002. The network does catch more frauds at the default cut-off, at the price of some false alarms. [ADR 001](adr/001-build-the-network-twice.md) committed to reporting comparisons as they come out, and this is the first one.
 
-Two small pieces were deliberately left unwritten as exercises (see Open items). The repository author wrote the first, the time-of-day feature, on 2026-12-25; what it changed is under Results. The second, the early-stopping rule, is still open. Neither is needed for the headline result above.
+Two small pieces were deliberately left unwritten as exercises. The repository author wrote both: the time-of-day feature on 2026-12-25 and the early-stopping rule on 2026-12-26. What each changed on the real data is under Results. Neither is needed for the headline result above, and no open items remain.
 
 ## Phases
 
@@ -18,7 +18,7 @@ Two small pieces were deliberately left unwritten as exercises (see Open items).
 | Download with a checksum, and load with format checks (`data/creditcard.py`) | Done |
 | Split by time (`data/split.py`) | Done |
 | Features and scaling (`data/preprocess.py`, `data/pipeline.py`) | Done. The time-of-day feature, exercise 3, was written on 2026-12-25 |
-| Mini-batches and the epoch loop (`data/batches.py`, `training.py`) | Done, except the early-stopping rule |
+| Mini-batches and the epoch loop (`data/batches.py`, `training.py`) | Done. The early-stopping rule, exercise 4, was written on 2026-12-26 |
 | Average precision and confusion counts (`metrics.py`) | Done |
 | Command-line training script (`train_engine.py`) | Done |
 | Train on the real data and record the result | Done |
@@ -79,13 +79,31 @@ Why they do not help was not investigated. One possible reason, which is a guess
 
 The flag stays off by default, so every other figure in this record is for 29 features.
 
+### Early stopping on the overfitting run (exercise 4)
+
+With `--patience 5`, training ends once five epochs in a row have failed to beat the best validation score so far, and the model keeps the weights of the best epoch. It was tried on 2026-12-26 on the setting that overfits: the network with no weight decay, allowed up to 40 epochs, with seeds 0 to 4. The figures are for the validation part.
+
+| Run | Epochs trained | Average precision, mean of 5 seeds | Lowest and highest seed | Frauds caught at probability 0.5, of 96 | False alarms at probability 0.5 |
+|---|---|---|---|---|---|
+| No weight decay, all 40 epochs, last epoch kept | 40 | 0.750 | 0.674 to 0.825 | 65 to 79 | 33 to 77 |
+| No weight decay, `--patience 5`, best epoch kept | 9 to 23 | 0.827 | 0.791 to 0.852 | 72 to 81 | 10 to 29 |
+
+How to read this:
+
+- **The rule does its job.** Every run stopped between epochs 9 and 23 and kept a model from between epochs 4 and 18. In each of the five seeds that model scores higher than the one left after 40 epochs.
+- **The early-stopping figure is optimistic.** The epoch is chosen by its score on the validation part and the same score is then reported, so it is the highest of several scores and not an independent measurement. The 40-epoch figure involves no such choice.
+- **It keeps the first peak, which is not always the highest.** In two of the five seeds a later epoch of the 40-epoch run scored slightly higher than the kept one: 0.847 against 0.846, and 0.794 against 0.791. A larger patience would have reached those epochs, at the price of training for longer.
+- **Weight decay remains the better guard on this data.** The default setting, with a weight decay of 0.001 and 20 epochs, scores 0.859 and its five seeds agree to within 0.01. Early stopping without weight decay scores 0.827 and its seeds differ by 0.06. Early stopping together with weight decay was not tried.
+
+`--patience` stays off by default, so every other figure in this record comes from a run of a fixed number of epochs.
+
 ## Evidence
 
-Command: `python -m pytest -q`, run on 2026-12-25 with Python 3.12.1, NumPy 2.5.5 and PyTorch 2.14.1 (CUDA 12.6 build), with the dataset file present.
+Command: `python -m pytest -q`, run on 2026-12-26 with Python 3.12.1, NumPy 2.5.5 and PyTorch 2.14.1 (CUDA 12.6 build), with the dataset file present.
 
-Result: 233 passed and 13 expected failures, none skipped. The 13 expected failures are the tests for exercise 4, which is not written yet. `ruff check` and `ruff format --check` report no findings.
+Result: 246 passed, with no expected failures and none skipped. `ruff check` and `ruff format --check` report no findings.
 
-The earlier run, on 2026-12-24 with the same versions, gave 228 passed and 18 expected failures. Five of those 18 were the tests for exercise 3, which now run as ordinary tests and pass.
+Two earlier runs, with the same versions, show the exercises being closed. On 2026-12-24, before either was written, the result was 228 passed and 18 expected failures. On 2026-12-25, after exercise 3, it was 233 passed and 13 expected failures. Those 18 tests, five for exercise 3 and thirteen for exercise 4, now run as ordinary tests and pass.
 
 What the passing tests establish:
 
@@ -98,6 +116,7 @@ What the passing tests establish:
 - **The training loop learns and repeats.** On a synthetic problem with 3% positives it reaches an average precision above 0.8 on held-out rows, where a model with no hidden layer stays below 0.4. The same seed reproduces a run exactly.
 - **The saved model is the measured model.** Reloading `model.npz` and scoring the validation rows gives exactly the average precision, loss and counts at probability 0.5 written to `metrics.json`. This holds without early stopping, where the last epoch is kept, and with it, where the best epoch is kept.
 - **The time-of-day columns place each transaction on the 24-hour circle.** The squares of each row's two values sum to 1. Hours 0, 6, 12 and 18 land on the four quarter points, with the sine in the first column and the cosine in the second. The same time one day later gives the same values, and one minute before and one minute after the start of a day land close together. `build_features` appends exactly these two columns after the other 29.
+- **The early-stopping rule gives the expected answer on thirteen hand-written cases.** It stops only when each of the last `patience` scores failed to beat the best score before them. A score equal to that earlier best does not count as an improvement, and training goes on while there are too few scores to compare.
 - **The facts in ADR 003 hold for the real file**: its checksum, 284,807 rows, 492 frauds, the time range and ordering, the duplicate counts, and the size and fraud count of each part of the split. These six tests are skipped when the file is absent.
 
 Commands for the results table, run from the repository root on 2026-12-24:
@@ -114,7 +133,14 @@ Command for the time-of-day table, run on 2026-12-25:
 for seed in 0 1 2 3 4; do python -m fraudnet.train_engine --time-of-day --seed $seed --run-dir runs/time-of-day-seed$seed; done
 ```
 
-Each run takes about five seconds and prints its average precision and its counts at probability 0.5; the same figures are in its `metrics.json`.
+Commands for the early-stopping table, run on 2026-12-26:
+
+```bash
+for seed in 0 1 2 3 4; do python -m fraudnet.train_engine --weight-decay 0 --epochs 40 --patience 5 --seed $seed --run-dir runs/early-stop-seed$seed; done
+for seed in 0 1 2 3 4; do python -m fraudnet.train_engine --weight-decay 0 --epochs 40 --seed $seed --run-dir runs/no-stop-seed$seed; done
+```
+
+A run with the default settings takes about five seconds. Counting the epochs alone, a 40-epoch run takes about six seconds and an early-stopped run between one and four. Each run prints its average precision and its counts at probability 0.5; the same figures are in its `metrics.json`.
 
 Also checked by hand: the download function fetched the file from each of the two hosts in turn and verified it against the recorded checksum (2 seconds from the first host, 123 seconds from the second).
 
@@ -126,6 +152,8 @@ What this evidence does not establish:
 - **A comparison with gradient-boosted trees or with PyTorch.** Those are milestones 4 and 3.
 
 Two parts of the evidence came from one-off scripts that are not in the repository: the comparison of sixteen settings, and the bootstrap intervals. The comparison can be repeated with the training script's flags (`--weight-decay`, `--pos-weight`, `--hidden`, `--epochs`, `--batch-size`, `--lr`); the bootstrap cannot be repeated without rewriting it.
+
+Two checks of the early-stopping rule were also one-off scripts outside the repository, run on 2026-12-26. First, `should_stop` was compared with a slow, literal implementation of the rule on 200,000 random lists of scores in which equal scores were common: the two agreed every time, and `should_stop` always returned a plain `True` or `False`. Second, in each of the five real early-stopping runs, the kept epoch was the first epoch with the highest validation score, the average precision in `metrics.json` equalled that epoch's score, and the epochs before the stop matched the same epochs of the 40-epoch run exactly.
 
 ## Review
 
@@ -150,7 +178,7 @@ Limits on this evidence:
 
 - The fixes were verified by the tests and the planted-bug run, and were not sent back for a second independent review.
 - The planted-bug script was a one-off run outside the repository; it is not part of the test suite.
-- The time-of-day function was written after the review and the planted-bug run, so neither covers it. Its evidence is the five tests described under Evidence.
+- The two exercise functions were written after the review and the planted-bug run, so neither covers them. Their evidence is the eighteen tests described under Evidence and, for the early-stopping rule, the two one-off checks described there.
 - The reviewer did not read the README, this record or the diagrams, and did not verify the licence wording or the figures for the three datasets that were not chosen.
 - Average precision was checked against a direct implementation of its definition, by the tests and separately by the reviewer, and not against scikit-learn, which is not installed.
 
@@ -170,18 +198,10 @@ Limits on this evidence:
 | Item | Owner | Where | Status |
 |---|---|---|---|
 | Exercise 3: write `time_of_day_features` (two columns placing each transaction on the 24-hour circle) | Repository author | `src/fraudnet/data/preprocess.py` | Done on 2026-12-25 |
-| Exercise 4: write `should_stop` (the early-stopping rule) | Repository author | `src/fraudnet/training.py` | Open |
-| Remove the expected-failure markers once both pass | Repository author | `tests/test_exercises_3_and_4.py` | Done for exercise 3, open for exercise 4 |
+| Exercise 4: write `should_stop` (the early-stopping rule) | Repository author | `src/fraudnet/training.py` | Done on 2026-12-26 |
+| Remove the expected-failure markers once both pass | Repository author | `tests/test_exercises_3_and_4.py` | Done |
 
-Exercise 4 does not block milestone 3. Each exercise is switched on by a flag of the training script that is off by default: `--time-of-day` for exercise 3 and `--patience` for exercise 4. The code around both is already written and tested: `build_features` appends the two columns, and `fit` stops when the rule says so and restores the weights of the best epoch.
-
-Exercise 3 has been tried on the real data; see "Time of day as a feature" under Results. Once exercise 4 is written, it can be tried too:
-
-```bash
-python -m fraudnet.train_engine --weight-decay 0 --epochs 40 --patience 5
-```
-
-That command is the overfitting run from Results with early stopping added, which is the case the rule exists for.
+No open items remain. Each exercise is switched on by a flag of the training script that stays off by default: `--time-of-day` for exercise 3 and `--patience` for exercise 4. Both have been tried on the real data; see "Time of day as a feature" and "Early stopping on the overfitting run" under Results.
 
 ## Next
 

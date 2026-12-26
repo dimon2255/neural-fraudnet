@@ -113,7 +113,16 @@ def should_stop(scores: Sequence[float], patience: int) -> bool:
     training goes on.
     The tests in tests/test_exercises_3_and_4.py tell you when it is right.
     """
-    raise NotImplementedError("Exercise 4: implement should_stop")
+
+    before, after = np.split(scores, [-patience])
+
+    if before.size == 0:
+        return False
+
+    max_before = np.max(before)
+    max_after = np.max(after)
+
+    return bool(max_before >= max_after)
 
 
 def fit(

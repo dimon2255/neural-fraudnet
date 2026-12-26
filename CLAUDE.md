@@ -23,7 +23,7 @@ pip install -e ".[dev]"        # numpy, pytest, ruff. PyTorch is installed separ
 python -m pytest -q                                                  # everything, about 10 seconds
 python -m pytest tests/test_metrics.py::test_a_hand_worked_ranking   # one test
 python -m pytest tests/data -k scaler                                # by keyword
-python -m pytest tests/test_exercises_3_and_4.py -v                  # the open exercises (xfail until written)
+python -m pytest tests/test_exercises_3_and_4.py -v                  # one milestone's exercises (an unwritten one shows as xfail)
 
 ruff check                     # lint
 ruff format --check            # formatting; line length is 100
@@ -74,7 +74,7 @@ Each milestone deliberately leaves two small functions for the repository's auth
 - Exercises are switched off by default (a flag such as `--patience`), so nothing else depends on them. The code around each one is written and tested separately; for example, the tests of `fit` replace `should_stop` with a stand-in.
 - When the author finishes one, its tests report `XPASS`: remove the marker, and update the Open items table in that milestone's progress record.
 
-The open exercises are listed under Open items in the newest `docs/PROGRESS-m<N>-*.md`. At the time of writing one is open: `should_stop` in `training.py`, tested in `tests/test_exercises_3_and_4.py`. The other exercise in that file, `time_of_day_features` in `data/preprocess.py`, is written and its tests run as ordinary tests.
+The open exercises are listed under Open items in the newest `docs/PROGRESS-m<N>-*.md`. At the time of writing none is open. The four so far are written and their tests run as ordinary tests: `Tensor.tanh` and the momentum branch of `SGD.step` (milestone 1, `tests/engine/test_exercises.py`), then `time_of_day_features` in `data/preprocess.py` and `should_stop` in `training.py` (milestone 2, `tests/test_exercises_3_and_4.py`). The next two come with milestone 3.
 
 ## Tests
 

@@ -11,10 +11,6 @@ import pytest
 from fraudnet.data.preprocess import SECONDS_PER_DAY, build_features, time_of_day_features
 from fraudnet.training import should_stop
 
-exercise_4 = pytest.mark.xfail(
-    raises=NotImplementedError, reason="Exercise 4: should_stop is not written yet"
-)
-
 # ------------------------------------------------------------------ exercise 3
 
 
@@ -64,7 +60,6 @@ def test_build_features_appends_the_two_columns_when_asked(make_transactions):
 # ------------------------------------------------------------------ exercise 4
 
 
-@exercise_4
 @pytest.mark.parametrize(
     ("scores", "patience", "expected"),
     [
