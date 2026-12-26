@@ -27,3 +27,8 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# These tests skip themselves when PyTorch is not installed, and have to do
+# so before they import the code that needs it.
+"tests/pytorch/*" = ["E402"]

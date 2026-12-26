@@ -101,6 +101,16 @@ def test_no_hidden_sizes_trains_a_single_linear_layer(csv_file, tmp_path):
         assert "parameter_2" not in saved.files
 
 
+def test_the_time_of_day_flag_gives_the_network_two_more_features(csv_file, tmp_path):
+    path, _ = csv_file
+
+    summary = run(path, tmp_path / "run", "--time-of-day")
+
+    assert summary["features"][29:] == ["sin(time of day)", "cos(time of day)"]
+    with np.load(tmp_path / "run" / "model.npz") as saved:
+        assert saved["parameter_0"].shape == (31, 32)  # 31 inputs into the first hidden layer
+
+
 def test_save_then_load_gives_back_the_same_model(tmp_path):
     rng = np.random.default_rng(0)
     model = MLP(in_features=5, hidden_sizes=[4, 3], rng=rng)
@@ -324,3 +334,56 @@ def test_of_several_equally_good_epochs_the_script_keeps_the_first(
     assert summary["kept_epoch"] == 2
     for ours, expected in zip(weights, after_two_epochs, strict=True):
         np.testing.assert_array_equal(ours, expected)
+
+
+# ------------------------------------------- the summary describes the model beside it
+
+
+def disk_full(*args, **kwargs):
+    raise OSError("disk full")
+
+
+def test_a_run_that_fails_leaves_no_summary_from_an_earlier_run_in_its_folder(
+    make_transactions, tmp_path, monkeypatch
+):
+    """`metrics.json` must describe the model beside it, or not be there."""
+    data = prepare(make_transactions())
+    train_on(data, tmp_path / "run", "--seed", "1")
+    assert (tmp_path / "run" / "metrics.json").exists()
+
+    monkeypatch.setattr("fraudnet.train_engine.save_model", disk_full)
+    with pytest.raises(OSError, match="disk full"):
+        train_on(data, tmp_path / "run", "--seed", "2")
+
+    # The model in the folder is still seed 1's. Nothing may claim it is seed 2's.
+    assert not (tmp_path / "run" / "metrics.json").exists()
+
+
+def test_a_run_that_fails_while_training_leaves_the_earlier_model_and_its_summary_alone(
+    make_transactions, tmp_path, monkeypatch
+):
+    """Until a new model is saved, the earlier run's model and summary still belong together."""
+    data = prepare(make_transactions())
+    run_dir = tmp_path / "run"
+    train_on(data, run_dir, "--seed", "1")
+    summary, model = (run_dir / "metrics.json").read_bytes(), (run_dir / "model.npz").read_bytes()
+
+    def stops_half_way(*args, **kwargs):
+        raise RuntimeError("the run stopped half-way")
+
+    monkeypatch.setattr("fraudnet.train_engine.fit", stops_half_way)
+    with pytest.raises(RuntimeError, match="stopped half-way"):
+        train_on(data, run_dir, "--seed", "2")
+
+    assert (run_dir / "metrics.json").read_bytes() == summary
+    assert (run_dir / "model.npz").read_bytes() == model
+
+
+def test_the_summary_is_written_only_after_the_model(make_transactions, tmp_path, monkeypatch):
+    data = prepare(make_transactions())
+
+    monkeypatch.setattr("fraudnet.train_engine.write_summary", disk_full)
+    with pytest.raises(OSError, match="disk full"):
+        train_on(data, tmp_path / "run")
+
+    assert (tmp_path / "run" / "model.npz").exists()

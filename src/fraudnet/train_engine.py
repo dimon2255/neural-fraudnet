@@ -11,81 +11,45 @@ Each run prints one line per epoch and writes two files to its run folder:
 Only the training and validation parts of the data are used here. The test
 part is split off and left alone until the evaluation milestone, so that the
 choices made while training cannot be tuned to it.
+
+`train_torch` is the same script for the PyTorch network. The parts the two
+have in common are in `runs.py`.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 from collections.abc import Sequence
-from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
 
-from .data.creditcard import DEFAULT_PATH, load_transactions
-from .data.pipeline import Part, PreparedData, prepare
+from .data.pipeline import PreparedData
 from .data.preprocess import Standardizer
 from .engine import MLP, Adam, Module
 from .metrics import confusion_counts
-from .training import EpochResult, fit, predict_logits
+from .runs import (
+    EPOCH_HEADER,
+    add_shared_arguments,
+    kept_epoch,
+    load_data,
+    print_data,
+    print_epoch,
+    print_result,
+    remove_summary,
+    resolve_pos_weight,
+    summarise,
+    write_summary,
+)
+from .training import fit, predict_logits
 
 __all__ = ["load_model", "main", "parse_args", "resolve_pos_weight", "save_model", "train"]
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--data", type=Path, default=DEFAULT_PATH, help="the dataset CSV")
-    parser.add_argument(
-        "--hidden",
-        type=int,
-        nargs="*",
-        default=[32, 16],
-        help="hidden layer sizes; give none for a single linear layer",
-    )
-    parser.add_argument("--epochs", type=int, default=20)
-    parser.add_argument("--batch-size", type=int, default=512)
-    parser.add_argument("--lr", type=float, default=1e-3, help="Adam learning rate")
-    parser.add_argument(
-        "--weight-decay",
-        type=float,
-        default=1e-3,
-        help="L2 penalty that pulls weights towards zero, to limit overfitting",
-    )
-    parser.add_argument(
-        "--pos-weight",
-        default="1",
-        help="weight of a fraud in the loss: a number, or 'balanced' for genuine rows per fraud",
-    )
-    parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument(
-        "--time-of-day", action="store_true", help="add time-of-day features (exercise 3)"
-    )
-    parser.add_argument(
-        "--patience",
-        type=int,
-        default=None,
-        help="stop after this many epochs without improvement (exercise 4)",
-    )
-    parser.add_argument("--run-dir", type=Path, default=Path("runs") / "engine")
+    add_shared_arguments(parser, run_dir=Path("runs") / "engine")
     return parser.parse_args(argv)
-
-
-def resolve_pos_weight(setting: str, y_train: np.ndarray) -> float:
-    """Turn the --pos-weight setting into a number, using the training labels only.
-
-    'balanced' is the number of genuine rows per fraud, which makes the frauds
-    weigh as much in total as the genuine rows.
-    """
-    if setting == "balanced":
-        frauds = float(y_train.sum())
-        if frauds == 0:
-            raise ValueError("'balanced' needs at least one fraud in the training rows")
-        return (y_train.size - frauds) / frauds
-    weight = float(setting)
-    if weight <= 0:
-        raise ValueError(f"pos_weight must be positive, got {weight}")
-    return weight
 
 
 def save_model(path: Path, model: Module, standardizer: Standardizer) -> None:
@@ -114,37 +78,16 @@ def load_model(path: Path, model: Module) -> Standardizer:
         return Standardizer(mean=saved["mean"], scale=saved["scale"])
 
 
-def _describe(part: Part) -> dict:
-    return {
-        "rows": part.rows,
-        "frauds": part.frauds,
-        "fraud_rate": part.frauds / part.rows,
-    }
-
-
-def _print_epoch(result: EpochResult) -> None:
-    print(
-        f"{result.epoch:>5}  {result.train_loss:>10.5f}  {result.validation_loss:>10.5f}  "
-        f"{result.validation_average_precision:>10.4f}  {result.seconds:>7.2f}"
-    )
-
-
 def train(args: argparse.Namespace, data: PreparedData | None = None) -> dict:
     """Run one training and return its summary, the content of metrics.json."""
     if data is None:
-        if not args.data.exists():
-            raise SystemExit(
-                f"{args.data} not found. Run `python -m fraudnet.data.creditcard` to download it."
-            )
-        data = prepare(load_transactions(args.data), time_of_day=args.time_of_day)
+        data = load_data(args)
     train_part, validation = data.train, data.validation
     pos_weight = resolve_pos_weight(args.pos_weight, train_part.y)
 
-    for name, part in (("train", train_part), ("validation", validation)):
-        print(f"{name:>10}: {part.rows:>7,} rows, {part.frauds:>3} frauds")
-    print(f"     test: {data.test.rows:>7,} rows, held back and not used here")
+    print_data(data)
     print(f"pos_weight {pos_weight:.4g}, seed {args.seed}, hidden layers {list(args.hidden)}")
-    print("epoch  train loss    val loss      val AP  seconds")
+    print(EPOCH_HEADER)
 
     # One generator, in a fixed order of use: first the starting weights, then
     # the shuffling of every epoch. That order is what makes a seed reproduce a run.
@@ -162,56 +105,30 @@ def train(args: argparse.Namespace, data: PreparedData | None = None) -> dict:
         rng=rng,
         pos_weight=pos_weight,
         patience=args.patience,
-        report=_print_epoch,
+        report=print_epoch,
     )
 
     # Without patience the model holds the last epoch's weights; with it, the best epoch's.
-    kept = history[-1]
-    if args.patience is not None:
-        kept = max(history, key=lambda r: r.validation_average_precision)
+    kept = kept_epoch(history, args.patience)
     # A logit of 0 is a probability of 0.5: the cut a classifier uses by default.
     at_half = confusion_counts(validation.y, predict_logits(model, validation.x), threshold=0.0)
+    print_result(kept, at_half, validation)
 
-    print(
-        f"kept epoch {kept.epoch}: validation average precision "
-        f"{kept.validation_average_precision:.4f} "
-        f"(a random ranking scores about {validation.frauds / validation.rows:.4f})"
+    summary = summarise(
+        args,
+        data,
+        pos_weight,
+        history,
+        kept,
+        at_half,
+        implementation={"name": "engine", "precision": "float64"},
     )
-    print(
-        f"flagging at probability 0.5: {at_half.true_positives} of {validation.frauds} "
-        f"validation frauds caught, {at_half.false_positives} false alarms"
-    )
-
-    summary = {
-        "settings": {
-            key: str(value) if isinstance(value, Path) else value
-            for key, value in vars(args).items()
-        },
-        "pos_weight": pos_weight,
-        "features": list(data.feature_names),
-        "data": {
-            "train": _describe(train_part),
-            "validation": _describe(validation),
-            "test": {"rows": data.test.rows, "used": False},
-        },
-        "history": [asdict(result) for result in history],
-        "kept_epoch": kept.epoch,
-        "validation": {
-            "average_precision": kept.validation_average_precision,
-            "loss": kept.validation_loss,
-            "at_probability_0.5": {
-                **asdict(at_half),
-                # Precision is undefined when nothing was flagged; JSON has no NaN.
-                "precision": None if np.isnan(at_half.precision) else at_half.precision,
-                "recall": at_half.recall,
-            },
-        },
-    }
-
-    args.run_dir.mkdir(parents=True, exist_ok=True)
-    (args.run_dir / "metrics.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    # In this order the folder never holds a summary of another model: the earlier
+    # run's summary goes, then the model is replaced, then the new summary is written.
+    remove_summary(args.run_dir)
     save_model(args.run_dir / "model.npz", model, data.standardizer)
-    print(f"wrote {args.run_dir / 'metrics.json'} and {args.run_dir / 'model.npz'}")
+    metrics_path = write_summary(args.run_dir, summary)
+    print(f"wrote {metrics_path} and {args.run_dir / 'model.npz'}")
     return summary
 
 
