@@ -135,6 +135,15 @@ Result: 402 passed and 25 expected failures, none skipped. The 25 expected failu
 
 Before this milestone the result was 246 passed. Of the 156 new passing tests, 149 are the PyTorch side and 3 are the import rules. The other 4 were added to the tests of the engine's script, `tests/test_train_engine.py`: one for the time-of-day flag, and three for the order in which a run folder is written. The remaining tests of milestones 1 and 2 are unchanged and still pass.
 
+The suite also ran on GitHub's servers when the pull request for this milestone was opened, on 2026-12-26. That was its first run on Linux, and the first with a PyTorch other than the one on the laptop: Python 3.12.16, NumPy 2.5.5, and PyTorch 2.16.0 in its CPU build.
+
+| Job | Result | Skipped, and why |
+|---|---|---|
+| Lint, and tests without PyTorch | `ruff check` and `ruff format --check` without findings; 236 passed | 13: the 7 test files that need PyTorch, and 6 tests that need the dataset file |
+| Tests with PyTorch | 391 passed, 24 expected failures | 12: 7 tests that need the dataset file, and 5 that need a graphics processor, one of them an exercise test |
+
+So the tests that compare the two implementations, which ask for a relative agreement of 1e-9, and the tests that require a resumed run to equal an uninterrupted one exactly, also pass on a second machine and a second version of PyTorch. The comparisons on the real data were not made there, since the dataset is not in the repository.
+
 What the passing tests establish:
 
 - **The PyTorch network has the engine's architecture and starting scheme.** The same layers and the same number of weights; He initialisation and zero biases, decided by the generator it is given and by nothing else.
@@ -170,7 +179,7 @@ Each parity run writes its comparison to `parity.json`, and each training run it
 What this evidence does not establish:
 
 - **Performance on unseen data.** Every figure is a validation figure, and the settings were chosen on the validation part in milestone 2. The test part is for milestone 4.
-- **Agreement to the last digit on another machine or another version.** The parity runs were made on one machine with one version each of NumPy and PyTorch. The tests would accept a difference a million times larger.
+- **Agreement to the last digit on another machine or another version.** The parity runs on the real data were made on one machine with one version each of NumPy and PyTorch. On GitHub's Linux servers, with a newer PyTorch, only the tests ran, on small files, and the tests would accept a difference a million times larger than the one measured here.
 - **That a graphics processor always repeats a run.** One test interrupts and resumes a short run on the graphics processor and requires the result of the uninterrupted run, exactly. It passed every time it was run here. PyTorch does not promise that in general, and no two full-length runs on the graphics processor with the same seed were compared.
 - **That PyTorch would be slower on a larger network.** See Speed.
 - **Anything about the two exercises' effect.** Dropout and the learning-rate schedule have not been tried on the real data, because their inner part is not written.
