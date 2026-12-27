@@ -2,7 +2,7 @@
 
 Card fraud detection with a neural network built twice: once from scratch in NumPy, to show how training works underneath a framework, and once in PyTorch, to train it properly on real data.
 
-> **Status: work in progress.** Milestones 1 to 3 are done: the from-scratch engine is built and tested, it trains on real card transactions, and a PyTorch implementation of the same network follows it through a whole training run, weight for weight. The results below are measured on a validation set only. The held-out test set has not been scored, and the tree baseline is still to come. The roadmap says what comes next.
+> **Status: work in progress.** Milestones 1 to 3 are done: the from-scratch engine is built and tested, it trains on real card transactions, and a PyTorch implementation of the same network follows it through a whole training run, weight for weight. Milestone 4, the evaluation, is built and has been run on the validation set: a tree baseline, calibration, and decisions priced in money. **Every result below is a validation result. The held-out test set has not been scored.** It is opened once, at the end of milestone 4, under a plan that is already written down.
 
 ## Why build it twice
 
@@ -17,7 +17,7 @@ A network written only with a framework shows that you can call a library. A net
 
 Card fraud is rare: in the public datasets used for this kind of work it is a small share of all transactions, from a fraction of one percent to a few percent. That makes accuracy a useless measure (a model that never flags anything is right almost every time) and puts the real work in the evaluation: precision and recall, a decision threshold chosen from the cost of a missed fraud against the cost of a blocked genuine customer, and a split by time so the model is never tested on the past.
 
-Neural networks are not automatically the best tool for tabular data. Gradient-boosted trees often match or beat them, so this project will train that baseline too and report the comparison as it comes out.
+Neural networks are not automatically the best tool for tabular data. Gradient-boosted trees often match or beat them, so this project trains that baseline too and reports the comparison as it comes out.
 
 ## The data
 
@@ -60,6 +60,26 @@ Trained by its own script from its own starting weights, the PyTorch network sco
 
 PyTorch is the slower of the two here, and its graphics processor slower still. A network this small leaves almost no arithmetic to speed up, and what remains is the fixed cost of each update, of which PyTorch pays more. That says something about this network's size and nothing general about PyTorch. The details are in the [milestone 3 progress record](docs/PROGRESS-m3-pytorch-model.md).
 
+## Third result: what the models are worth
+
+Milestone 4 adds the opponent a network has to face on tabular data, gradient-boosted trees, and asks three questions of all the models: how well they rank, whether their probabilities can be believed, and what their decisions cost. On the validation set, with five seeds for each model that has one:
+
+| Model | Average precision | Frauds its probabilities add up to | Cost of flagging at 0.5 | Cost at the cheapest cut |
+|---|---|---|---|---|
+| Network, by the engine | 0.859 | 126 | 5,869 | 5,847 |
+| Network, by PyTorch | 0.857 | 134 | 6,294 | 5,859 |
+| Linear layer only | 0.856 | 1,587 | 8,197 | 5,848 |
+| Gradient-boosted trees | 0.826 | 93.5 | 6,384 | 5,515 |
+
+There were 96 frauds, and flagging nothing costs 12,396. The costs rest on two assumptions that are not measured from anything: a flagged genuine payment costs 10, and a missed fraud costs its amount plus 20, in the file's unnamed currency.
+
+- **The network does not beat a single linear layer**, here as before. The trees rank a little worse, by an amount that 96 frauds may not be enough to call real.
+- **Ranking well and giving honest probabilities are different things.** The linear layer ranks as well as the network and expects 16 times the frauds there were. A correction of two numbers, fitted on the validation set, brings its loss level with the network's.
+- **Once the cut is chosen by cost instead of fixed at 0.5, the three kinds of model cost nearly the same**, a little under half of what fraud costs unchecked.
+- **That figure is set by a few frauds no model sees.** Half the fraud money is in 16 of the 96 frauds, and those are ranked far down by every model. The trees are the cheapest because they catch one more of them.
+
+Out of the box the tree library did not work on this data at all: with its default settings it scored 0.45. One regularisation setting fixes that. The search that found it, the full tables and what is expected of the test set are in the [milestone 4 progress record](docs/PROGRESS-m4-evaluation.md).
+
 ## Quick start
 
 ```bash
@@ -69,11 +89,12 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The engine, the data code and their tests need only NumPy. Everything that touches PyTorch is skipped without it. Install the build that matches your machine from [pytorch.org](https://pytorch.org/get-started/locally/), for example:
+The engine, the data code, the evaluation and their tests need only NumPy. Everything that touches PyTorch or scikit-learn is skipped without it. Install the PyTorch build that matches your machine from [pytorch.org](https://pytorch.org/get-started/locally/), for example:
 
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cu126   # NVIDIA GPU, CUDA 12.6
 pip install torch --index-url https://download.pytorch.org/whl/cpu     # no GPU
+pip install -e ".[trees]"                                              # scikit-learn, for the tree baseline
 ```
 
 To train on the real data:
@@ -88,6 +109,18 @@ python -m fraudnet.pytorch.parity       # train both side by side and print how 
 ```
 
 Each run prints one line per epoch and writes its measurements and its model to a folder under `runs/`. The same `--seed` gives the same run. The times are for the whole command on the laptop described in the [milestone 3 progress record](docs/PROGRESS-m3-pytorch-model.md), and include reading the 151 MB file and, for the last two, starting PyTorch.
+
+To evaluate what was trained:
+
+```bash
+python -m fraudnet.train_trees          # train the tree baseline: about 3 seconds
+python -m fraudnet.score_engine         # score the validation set with each model: 1 to 3 seconds each
+python -m fraudnet.score_torch
+python -m fraudnet.score_trees
+python -m fraudnet.evaluate runs/engine runs/torch runs/trees --baseline runs/trees
+```
+
+A scoring script writes a model's score for every validation transaction to its run folder. `evaluate` reads those files, prints a report for each run, and writes the measurements to `evaluation.json` together with the two choices it made on the validation set: the calibration and the cheapest cut. Scoring the test set (`--part test`) is refused until those choices exist, and every scoring of it is recorded in a log beside the dataset file. Once a model's test set has been scored, the choices made for that model can no longer be made again. The commands are meant to be run from the repository root: the log is found through the dataset path given at training.
 
 ## The engine in a few lines
 
@@ -127,6 +160,11 @@ Where to read:
 | [`src/fraudnet/pytorch/training.py`](src/fraudnet/pytorch/training.py) | The training loop again, with training and evaluation modes |
 | [`src/fraudnet/pytorch/parity.py`](src/fraudnet/pytorch/parity.py) | How two implementations are shown to compute the same thing |
 | [`src/fraudnet/pytorch/saving.py`](src/fraudnet/pytorch/saving.py) | What a checkpoint must hold for a run to resume exactly |
+| [`src/fraudnet/evaluation/curves.py`](src/fraudnet/evaluation/curves.py) | The precision-recall curve: every cut a ranking allows |
+| [`src/fraudnet/evaluation/calibration.py`](src/fraudnet/evaluation/calibration.py) | Whether a probability can be taken at its word, and a two-number repair |
+| [`src/fraudnet/evaluation/cost.py`](src/fraudnet/evaluation/cost.py) | Pricing a decision, and two ways of choosing where to cut |
+| [`src/fraudnet/train_trees.py`](src/fraudnet/train_trees.py) | Gradient-boosted trees, and why the defaults fail on rare fraud |
+| [`src/fraudnet/scoring.py`](src/fraudnet/scoring.py) | How a test set is kept honest: choices first, then one recorded use |
 
 ## Roadmap
 
@@ -135,7 +173,7 @@ Where to read:
 | 1 | From-scratch engine with gradient checks and PyTorch parity tests | Done |
 | 2 | Train the from-scratch network on real transaction data | Done |
 | 3 | PyTorch model: parity with the engine, then proper training | Done |
-| 4 | Evaluation: tree baseline, precision-recall, cost-based threshold, calibration | Next |
+| 4 | Evaluation: tree baseline, precision-recall, cost-based threshold, calibration | Built and measured on validation; the one test-set measurement is still to come |
 | 5 | Packaging: continuous integration, a scoring API, a model card | Planned |
 
 Design decisions are recorded in [`docs/adr/`](docs/adr/).

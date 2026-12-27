@@ -25,6 +25,9 @@ class Part:
 
     x: np.ndarray  # (rows, features), scaled
     y: np.ndarray  # (rows, 1), 1.0 for fraud
+    # (rows,) the amounts as the file gives them. `x` holds the amount too, but
+    # as a scaled logarithm; the evaluation counts costs in money and needs this.
+    amount: np.ndarray
 
     @property
     def rows(self) -> int:
@@ -64,7 +67,11 @@ def prepare(
     standardizer = Standardizer.fit(features[split.train])
 
     def part(rows: np.ndarray) -> Part:
-        return Part(x=standardizer.transform(features[rows]), y=labels[rows])
+        return Part(
+            x=standardizer.transform(features[rows]),
+            y=labels[rows],
+            amount=transactions.amount[rows],
+        )
 
     return PreparedData(
         train=part(split.train),

@@ -13,6 +13,11 @@ dependencies = ["numpy>=1.26"]
 [project.optional-dependencies]
 # PyTorch is installed separately because the right build depends on your GPU; see the README.
 dev = ["pytest>=8", "ruff>=0.6"]
+# The tree baseline of milestone 4. Only `train_trees` and `score_trees` import it;
+# the tests also use it as a second opinion on the evaluation code. It was written
+# and checked against 1.10.0. The floor is the first version with the warning the
+# scoring script relies on to refuse a model saved by another version.
+trees = ["scikit-learn>=1.3"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

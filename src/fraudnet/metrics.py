@@ -11,10 +11,17 @@ from dataclasses import dataclass
 
 import numpy as np
 
-__all__ = ["ConfusionCounts", "average_precision", "confusion_counts"]
+__all__ = [
+    "ConfusionCounts",
+    "as_vectors",
+    "average_precision",
+    "confusion_counts",
+    "count_outcomes",
+    "roc_auc",
+]
 
 
-def _as_vectors(labels, scores) -> tuple[np.ndarray, np.ndarray]:
+def as_vectors(labels, scores) -> tuple[np.ndarray, np.ndarray]:
     """Flatten labels and scores to 1-D, so (N, 1) model output is accepted."""
     y = np.asarray(labels, dtype=np.float64).reshape(-1)
     s = np.asarray(scores, dtype=np.float64).reshape(-1)
@@ -50,7 +57,7 @@ def average_precision(labels, scores) -> float:
     rows the same way gives the same result: logits and probabilities are
     interchangeable here.
     """
-    y, s = _as_vectors(labels, scores)
+    y, s = as_vectors(labels, scores)
     positives = y.sum()
     if positives == 0:
         raise ValueError("average precision is undefined when no label is positive")
@@ -89,14 +96,12 @@ class ConfusionCounts:
         return self.true_positives / positives if positives else float("nan")
 
 
-def confusion_counts(labels, scores, threshold: float) -> ConfusionCounts:
-    """Count the outcomes of flagging every row with `score >= threshold`.
-
-    The threshold is on the same scale as the scores: 0.0 for logits is the
-    same cut as 0.5 for probabilities.
-    """
-    y, s = _as_vectors(labels, scores)
-    flagged = s >= threshold
+def count_outcomes(labels, flagged) -> ConfusionCounts:
+    """Count the four outcomes of a decision: `flagged` says, row by row, which were flagged."""
+    y = np.asarray(labels, dtype=np.float64).reshape(-1)
+    flagged = np.asarray(flagged, dtype=bool).reshape(-1)
+    if y.size != flagged.size:
+        raise ValueError(f"{y.size} labels but {flagged.size} decisions")
     fraud = y == 1.0
     return ConfusionCounts(
         true_positives=int(np.sum(flagged & fraud)),
@@ -104,3 +109,52 @@ def confusion_counts(labels, scores, threshold: float) -> ConfusionCounts:
         false_negatives=int(np.sum(~flagged & fraud)),
         true_negatives=int(np.sum(~flagged & ~fraud)),
     )
+
+
+def confusion_counts(labels, scores, threshold: float) -> ConfusionCounts:
+    """Count the outcomes of flagging every row with `score >= threshold`.
+
+    The threshold is on the same scale as the scores: 0.0 for logits is the
+    same cut as 0.5 for probabilities.
+    """
+    y, s = as_vectors(labels, scores)
+    return count_outcomes(y, s >= threshold)
+
+
+def roc_auc(labels, scores) -> float:
+    """Area under the ROC curve: how often a fraud outranks a genuine row.
+
+    Pick one fraud and one genuine row at random. This measure is the chance
+    that the fraud has the higher score, with a tie counted as half:
+
+        (pairs where the fraud is higher + half the pairs that tie) / all pairs
+
+    where a pair is one fraud with one genuine row. 1.0 means every fraud is
+    above every genuine row, 0.0 means every fraud is below, and a ranking
+    made at random gives 0.5, whatever the share of frauds in the data.
+
+    It is the most quoted measure for a classifier, and on data like this one
+    it flatters. Take a model whose frauds each sit above 99 of every 100
+    genuine rows: it scores 0.99. The validation part has 47,349 genuine
+    rows, so each of those frauds still has about 473 genuine rows above it.
+    Flag down to that fraud and hundreds of false alarms come with it.
+    Average precision shows that, because it looks at the flagged rows. This
+    measure hides it, because it counts the 46,876 genuine rows that were
+    easy to rank below the fraud, and there are always plenty of those.
+
+    The name comes from a curve: the share of frauds caught against the share
+    of genuine rows flagged, as the cut moves down the ranking. The area under
+    it equals the chance described above, and the pairs are the simpler way
+    to compute it.
+
+    EXERCISE 7. Return that share of pairs as a float. Split the scores into
+    those of the frauds and those of the genuine rows (`y == 1.0` picks the
+    frauds). Broadcasting compares every fraud with every genuine row in one
+    step: for two 1-D arrays, `a[:, None] > b[None, :]` is a table of True and
+    False with one row per value of `a` and one column per value of `b`, and
+    `.mean()` of such a table is the share that is True.
+    Raise ValueError when there is no fraud or no genuine row: no pair exists.
+    The tests in tests/test_exercises_7_and_8.py tell you when it is right.
+    """
+    y, s = as_vectors(labels, scores)
+    raise NotImplementedError("Exercise 7: implement roc_auc")
