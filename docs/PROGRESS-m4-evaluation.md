@@ -183,6 +183,15 @@ On the idle machine the whole suite took 29 and 25 seconds in two runs. Two runs
 
 With PyTorch, scikit-learn and SciPy made unavailable, as in the first CI job, which installs none of them, the suite gave 454 passed, 19 skipped and 39 expected failures. The 19 skipped are the ten test files that need one of those libraries and nine tests of the exercises that compare with scikit-learn.
 
+The suite also ran on GitHub's servers when the pull request for this milestone was opened, on 2026-12-27, with Python 3.12.16, NumPy 2.5.5, PyTorch 2.16.0 in its CPU build and scikit-learn 1.10.0. That was the first run of this milestone's code on Linux. It was not a run against another scikit-learn: CI installed the version the laptop has.
+
+| Job | Result | Skipped, and why |
+|---|---|---|
+| Lint, and tests with NumPy alone | `ruff check` and `ruff format --check` without findings; 448 passed, 39 expected failures | 25: the 10 test files that need PyTorch or scikit-learn, 9 tests of the exercises that compare with scikit-learn, and 6 tests that need the dataset file |
+| Tests with PyTorch and scikit-learn | 694 passed, 48 expected failures | 13: 7 tests that need the dataset file, and 6 that need a graphics processor |
+
+The CI log gives only the counts. The reasons are worked out from the skip conditions in the tests and from the local run without the libraries, and they add up to the counts exactly. That leaves no skip for the test that needs a second name for the dataset file, so it ran there, with a symbolic link where the laptop uses a short Windows name.
+
 The commands behind the results, each run from the repository root:
 
 ```
@@ -215,13 +224,13 @@ Whole-command times on this machine, each measured twice: `train_trees` 3.0 seco
 
 - **Anything about the test part.** No test and no command in this record has read its rows.
 - **That the guard cannot be got around.** It guards the documented commands. Deleting both `scores-test.npz` and the log unfreezes the choices, and deleting the log hides a scoring. A model trained on a copy of the dataset file under another name has the copy's log. ADR 005 lists these limits.
-- **Agreement with scikit-learn on another version.** The comparison ran against 1.10.0 here. CI installs whatever is newest. The `trees` extra allows scikit-learn from 1.3, and the branch of the reference test written for the older `LogisticRegression` interface has never run.
+- **Agreement with scikit-learn on another version.** The comparison ran against 1.10.0 here, and CI installed the same version. The `trees` extra allows scikit-learn from 1.3, and the branch of the reference test written for the older `LogisticRegression` interface has never run.
 - **That the cost assumptions are reasonable.** They are two round numbers.
 - **The tree model on another machine.** That its training is repeatable was measured here, with one build of scikit-learn and 20 threads.
 
 **Not checked**
 
-- The new commands on a machine without a graphics processor, or on Linux or macOS, beyond what CI runs: CI has no dataset.
+- The new commands on the real data on a machine without a graphics processor, or on Linux or macOS. CI ran the tests on Linux, and it has no dataset.
 - Python versions other than 3.12.
 
 ## Planted bugs
