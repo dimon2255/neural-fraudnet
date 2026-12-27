@@ -278,7 +278,9 @@ class CountOnly:
 def test_training_never_reads_the_test_part(make_transactions, tmp_path):
     data = prepare(make_transactions())
     rows = data.test.rows
-    sealed = dataclasses.replace(data, test=Part(x=CountOnly(rows), y=CountOnly(rows)))
+    sealed = dataclasses.replace(
+        data, test=Part(x=CountOnly(rows), y=CountOnly(rows), amount=CountOnly(rows))
+    )
 
     summary, weights = train_on(data, tmp_path / "plain")
     sealed_summary, sealed_weights = train_on(sealed, tmp_path / "sealed")
@@ -294,7 +296,8 @@ def test_the_validation_rows_do_not_influence_the_trained_weights(make_transacti
     rng = np.random.default_rng(0)
     other_labels = (rng.uniform(size=data.validation.y.shape) < 0.5).astype(np.float64)
     disturbed = dataclasses.replace(
-        data, validation=Part(x=data.validation.x + 5.0, y=other_labels)
+        data,
+        validation=Part(x=data.validation.x + 5.0, y=other_labels, amount=data.validation.amount),
     )
 
     # 'balanced' is the setting that reads labels, so it is the one that could read the wrong ones.

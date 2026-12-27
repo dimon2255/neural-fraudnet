@@ -28,6 +28,8 @@ from .training import EpochResult
 __all__ = [
     "EPOCH_HEADER",
     "add_shared_arguments",
+    "describe_data",
+    "describe_validation",
     "kept_epoch",
     "load_data",
     "print_data",
@@ -158,6 +160,32 @@ def _describe(part: Part) -> dict:
     }
 
 
+def describe_data(data: PreparedData) -> dict:
+    """The size of each part, as every run's summary records it.
+
+    Of the test part only the row count is read: training does not use it.
+    """
+    return {
+        "train": _describe(data.train),
+        "validation": _describe(data.validation),
+        "test": {"rows": data.test.rows, "used": False},
+    }
+
+
+def describe_validation(average_precision: float, loss: float, at_half: ConfusionCounts) -> dict:
+    """The validation figures of the model a run saved, as every run's summary records them."""
+    return {
+        "average_precision": average_precision,
+        "loss": loss,
+        "at_probability_0.5": {
+            **asdict(at_half),
+            # Precision is undefined when nothing was flagged; JSON has no NaN.
+            "precision": None if np.isnan(at_half.precision) else at_half.precision,
+            "recall": at_half.recall,
+        },
+    }
+
+
 def summarise(
     args: argparse.Namespace,
     data: PreparedData,
@@ -178,23 +206,12 @@ def summarise(
         "settings": settings_of(args),
         "pos_weight": pos_weight,
         "features": list(data.feature_names),
-        "data": {
-            "train": _describe(data.train),
-            "validation": _describe(data.validation),
-            "test": {"rows": data.test.rows, "used": False},
-        },
+        "data": describe_data(data),
         "history": [asdict(result) for result in history],
         "kept_epoch": kept.epoch,
-        "validation": {
-            "average_precision": kept.validation_average_precision,
-            "loss": kept.validation_loss,
-            "at_probability_0.5": {
-                **asdict(at_half),
-                # Precision is undefined when nothing was flagged; JSON has no NaN.
-                "precision": None if np.isnan(at_half.precision) else at_half.precision,
-                "recall": at_half.recall,
-            },
-        },
+        "validation": describe_validation(
+            kept.validation_average_precision, kept.validation_loss, at_half
+        ),
     }
 
 

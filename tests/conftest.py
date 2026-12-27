@@ -5,10 +5,13 @@ small one in the same format: the same header, the same column order, and the
 label column in quotes.
 """
 
+import dataclasses
+
 import numpy as np
 import pytest
 
 from fraudnet.data.creditcard import COLUMNS, Transactions
+from fraudnet.data.pipeline import Part, PreparedData
 
 
 def synthetic_transactions(rows=1200, fraud_rate=0.05, seed=0, hours=48.0) -> Transactions:
@@ -60,3 +63,32 @@ def csv_file(tmp_path):
     path = tmp_path / "creditcard.csv"
     write_creditcard_csv(path, transactions)
     return path, transactions
+
+
+class CountOnly:
+    """Stands in for an array that may be counted but never read."""
+
+    def __init__(self, rows, name):
+        self.rows = rows
+        self.name = name
+
+    def __len__(self):
+        return self.rows
+
+    def _refuse(self, *args, **kwargs):
+        raise AssertionError(f"the {self.name} part was read")
+
+    __getitem__ = __iter__ = __array__ = sum = reshape = _refuse
+
+
+def sealed_part(data: PreparedData, name: str) -> PreparedData:
+    """The same data with one part replaced by stand-ins that fail when their rows are read."""
+    rows = getattr(data, name).rows
+    stand_in = Part(x=CountOnly(rows, name), y=CountOnly(rows, name), amount=CountOnly(rows, name))
+    return dataclasses.replace(data, **{name: stand_in})
+
+
+@pytest.fixture
+def seal():
+    """The `sealed_part` function: `seal(data, "test")` makes the test part unreadable."""
+    return sealed_part

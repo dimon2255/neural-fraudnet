@@ -11,7 +11,7 @@ Two commitments from [ADR 001](docs/adr/001-build-the-network-twice.md) shape ev
 - The engine's correctness rests on tests (numerical gradients and PyTorch parity), not on inspection. Since milestone 3 that includes whole training runs: the two implementations are trained side by side and must agree.
 - Results are reported as they come out, including when the network loses to a simpler model, or when the framework turns out slower than the from-scratch code. The docs say such things plainly.
 
-Milestones: 1 engine (done), 2 real data and first training (done), 3 PyTorch model (done), 4 evaluation with the held-back test set (next), 5 packaging. The README has the roadmap; `docs/PROGRESS-m<N>-<slug>.md` has each milestone's state.
+Milestones: 1 engine (done), 2 real data and first training (done), 3 PyTorch model (done), 4 evaluation (built and measured on the validation part; the one measurement on the held-back test part waits for exercises 7 and 8), 5 packaging. The README has the roadmap; `docs/PROGRESS-m<N>-<slug>.md` has each milestone's state.
 
 ## Commands
 
@@ -19,12 +19,13 @@ Assumes the virtual environment is active. Otherwise call its interpreter direct
 
 ```bash
 pip install -e ".[dev]"        # numpy, pytest, ruff. PyTorch is installed separately; see the README
+pip install -e ".[trees]"      # scikit-learn, for the tree baseline and as a reference in the tests
 
-python -m pytest -q                                                  # everything, about 40 seconds
+python -m pytest -q                                                  # everything, about 30 seconds
 python -m pytest tests/test_metrics.py::test_a_hand_worked_ranking   # one test
 python -m pytest tests/data -k scaler                                # by keyword
 python -m pytest tests/pytorch                                       # the PyTorch side only
-python -m pytest tests/pytorch/test_exercises_5_and_6.py -v          # one milestone's exercises (an unwritten one shows as xfail)
+python -m pytest tests/test_exercises_7_and_8.py -v                  # one milestone's exercises (an unwritten one shows as xfail)
 
 ruff check                     # lint
 ruff format --check            # formatting; line length is 100
@@ -35,16 +36,22 @@ python -m fraudnet.train_engine --hidden --run-dir runs/linear   # the linear co
 python -m fraudnet.train_torch         # train the PyTorch network; writes runs/torch/metrics.json, model.pt and checkpoint.pt
 python -m fraudnet.train_torch --resume                          # continue an interrupted run, with otherwise the same flags
 python -m fraudnet.pytorch.parity      # train both from the same weights and batches, and print how far apart they end
+python -m fraudnet.train_trees         # train the tree baseline (scikit-learn); writes runs/trees/metrics.json and model.pkl
+python -m fraudnet.score_engine        # score the validation part with a run's model; writes scores-validation.npz
+python -m fraudnet.score_torch         # the same for a PyTorch run, and score_trees for the tree baseline
+python -m fraudnet.evaluate runs/engine runs/torch runs/trees   # measure scored runs; writes evaluation.json to each
 ```
 
-Both training scripts take `--seed`, `--epochs`, `--batch-size`, `--lr`, `--weight-decay`, `--pos-weight` (a number or `balanced`), `--hidden` (layer sizes), `--run-dir`, `--time-of-day` and `--patience`. `train_torch` adds `--device` (`cpu` or `cuda`), `--float64`, `--resume`, and the two exercise switches `--dropout` and `--schedule`. `parity` takes the shared flags.
+Both training scripts take `--seed`, `--epochs`, `--batch-size`, `--lr`, `--weight-decay`, `--pos-weight` (a number or `balanced`), `--hidden` (layer sizes), `--run-dir`, `--time-of-day` and `--patience`. `train_torch` adds `--device` (`cpu` or `cuda`), `--float64`, `--resume`, and the two exercise switches `--dropout` and `--schedule`. `parity` takes the shared flags. `train_trees` takes `--trees`, `--learning-rate`, `--leaves`, `--l2` and `--min-leaf-rows`, and has no seed because nothing in it is random. The three scoring scripts take `--run-dir`, `--part` and `--data`. `evaluate` takes run folders, the two assumed costs (`--false-alarm-cost`, `--missed-fraud-fee`), `--baseline`, the two exercise switches `--roc-auc` and `--bootstrap` (with `--seed`), and `--test`, which takes no other flag.
 
 ## Architecture
 
-Four groups of modules under `src/fraudnet/`, with two rules about who may import whom. `tests/test_import_rules.py` holds both, and `docs/diagrams/pytorch-training.md` draws the dependencies.
+Five groups of modules under `src/fraudnet/`, with four rules about who may import whom. `tests/test_import_rules.py` holds them, and `docs/diagrams/pytorch-training.md` and `docs/diagrams/evaluation.md` draw the dependencies and the flow.
 
 - **The engine knows nothing about the data, and the data code knows nothing about the engine.** They meet only in the glue modules.
-- **PyTorch is imported only under `pytorch/` and by `train_torch.py`.** Nothing else may import PyTorch, or import those modules. The engine, the data code and `train_engine.py` run without PyTorch installed.
+- **PyTorch is imported only under `pytorch/` and by `train_torch.py` and `score_torch.py`.** Nothing else may import PyTorch, or import those modules. The engine, the data code and `train_engine.py` run without PyTorch installed.
+- **scikit-learn is imported only by `train_trees.py` and `score_trees.py`.** It is an optional extra (`trees`) in `pyproject.toml`.
+- **The evaluation code knows scores and nothing else.** Inside the project, `evaluation/` imports only its own modules and `fraudnet.metrics`. It runs with NumPy alone, and so do `scoring.py`, `score_engine.py` and `evaluate.py`.
 
 **`engine/` (milestone 1): a NumPy-only autograd engine.** Design is in [ADR 002](docs/adr/002-engine-design.md) and drawn in `docs/diagrams/engine.md`.
 
@@ -67,20 +74,32 @@ Four groups of modules under `src/fraudnet/`, with two rules about who may impor
 - `parity.py` trains the engine's network and the PyTorch one from the same weights on the same batches, each with its own `fit`, in 64-bit, and reports the differences.
 - `schedule.py` builds learning-rate schedules that move once per update.
 
-**Glue.** `training.py` holds the engine's epoch loop (`train_one_epoch`, `evaluate`, `fit`) and the stopping rule. `metrics.py` holds average precision and confusion counts. `runs.py` holds what the two training scripts share: the common flags, the class-weight setting, and the summary written to `metrics.json`. `train_engine.py` and `train_torch.py` are the two scripts; they differ only where the implementations differ.
+**`evaluation/` (milestone 4): measuring a model from its scores.** Decisions are in [ADR 005](docs/adr/005-evaluation.md); the flow is drawn in `docs/diagrams/evaluation.md`.
+
+- Evaluation works on files of scores, in three steps: train (a model file), score (`scores-validation.npz`: one logit per row, with the row's label and amount), evaluate (`evaluation.json`). The evaluation never opens a model, so all three kinds of model are measured by the same code.
+- `curves.py` (the precision-recall curve), `calibration.py` (`log_loss`, the reliability table with fixed unequal bands, and `PlattScaling`, a two-number correction fitted by Newton's method), `cost.py` (`cost_of` a decision under two assumed prices, `cheapest_cut`, and `expected_cost_rule`, which flags when probability × (amount + fee) exceeds (1 − probability) × false-alarm cost), `scores.py` (the scores file), `bootstrap.py` (exercise 8).
+- `report.py` keeps two things apart: `choose` fits the calibration and finds the cheapest cut, and refuses any part but validation; `measure` reports on scores with given choices and fits nothing.
+- A score is always a logit. The network's raw output and the tree model's `decision_function` are both on that scale.
+
+**Glue.** `training.py` holds the engine's epoch loop (`train_one_epoch`, `evaluate`, `fit`) and the stopping rule. `metrics.py` holds average precision, confusion counts and `roc_auc` (exercise 7). `runs.py` holds what the training scripts share: the common flags, the class-weight setting, and the summary written to `metrics.json`. `train_engine.py` and `train_torch.py` are the two network scripts; they differ only where the implementations differ. `train_trees.py` trains the tree baseline, scikit-learn's `HistGradientBoostingClassifier` with early stopping off and `l2_regularization=1` (without that penalty the model breaks down on this data). `scoring.py` holds what the three scoring scripts share, including the guard on the test part; `score_engine.py`, `score_torch.py` and `score_trees.py` each add only how their kind of model is opened. `evaluate.py` is the script that turns scores into `evaluation.json` and a printed report.
 
 ## Rules the code and tests enforce
 
 Each of these has a test that fails if it is broken. Keep them true.
 
 - **Nothing from later rows reaches training.** `prepare()` builds row-wise features, splits, and only then fits the scaler, on the training part alone. The split is made on time values at two fixed constants (`VALIDATION_FROM`, `TEST_FROM`: hours 24 and 36), never by row position or at random.
-- **The test part is held back until milestone 4.** Do not fit on it, score it, or use it for any choice. The training scripts read only its row count. Every figure reported so far is a validation figure and must be labelled as one.
+- **The test part is opened once, by the repository's author, at the end of milestone 4.** Until the milestone 4 progress record says that has happened, do not score it: never run a scoring script with `--part test`, or `evaluate --test`, on a run trained on the real file, and never index `data.test` of it. Tests and experiments use the small files from `tests/conftest.py`, where the test part is free to use. The training scripts read only its row count. Every figure reported so far is a validation figure and must be labelled as one.
+- **Test rows are read in one place, after the choices are frozen, and every reading is logged.** That place is `scoring.score` when asked for `--part test`. It refuses unless `evaluation.json` exists for exactly this model, and unless the dataset path is the one the run recorded when it was trained (a run has one log). It then adds a line to `<dataset file>.test-openings.jsonl`, and only then reads the rows. Scoring one part never reads the other.
+- **Nothing is chosen on the test part.** `choose` accepts validation scores only. `measure` fits nothing. `evaluate --test` takes every setting and choice from `evaluation.json` and refuses any other flag. Once a model's test part has been scored, its `evaluation.json` is no longer written, in any folder: `evaluate` refuses when the run folder holds test scores of the model or the log lists its hash. It also refuses a run whose dataset file is not found at the recorded path, because a log that cannot be found must not read as "never scored"; with the default relative path that means running the commands from the repository root.
+- **Every file in a run folder names its model.** Scores and evaluations carry the SHA-256 of the model file. A file whose hash is not that of the model now in the folder is refused, never reported.
 - **The dataset is never committed.** `download()` accepts a file only if its SHA-256 matches. `/data/` and `/runs/` are git-ignored with a leading slash on purpose: an unanchored `data/` would also hide the `fraudnet.data` package from git and from ruff.
 - **A seed reproduces a run exactly.** One generator per run, consumed in a fixed order: the starting weights first, then each epoch's shuffle. That holds for both scripts: a NumPy generator in `train_engine`, a `torch.Generator` in `train_torch`. Dropout draws from PyTorch's global generator, which `train_torch` seeds from the same seed.
-- **`metrics.json` describes the model saved beside it.** With `--patience` that is the best validation epoch (the first on a tie); without it, the last epoch. The two scripts write the same layout, and in the same order once training has finished: `remove_summary` (the earlier run's summary goes), then the model file, then `write_summary`. Keep those three calls together and in that order. A run that fails while saving leaves no summary; one that fails while training leaves the earlier model and its summary as they were.
+- **`metrics.json` describes the model saved beside it.** With `--patience` that is the best validation epoch (the first on a tie); without it, the last epoch. The two scripts write the same layout, and in the same order once training has finished: `remove_summary` (the earlier run's summary goes), then the model file, then `write_summary`. `train_trees` writes its folder in the same order. Keep those three calls together and in that order. A run that fails while saving leaves no summary; one that fails while training leaves the earlier model and its summary as they were.
 - **The two implementations train the same network.** Started from the same weights and given the same batches, the engine's `fit` and PyTorch's `fit` must agree in every epoch's measurements and in the final weights, to a relative tolerance of 1e-9. A change to either loop that alters what it computes fails `tests/pytorch/test_training_parity.py`.
 - **A resumed run is the run that never stopped.** `train_torch --resume` must reproduce an uninterrupted run exactly, so anything new that carries over between epochs has to go into the checkpoint. A checkpoint is refused if any setting that decides what the run computes differs, or if the training or validation rows do (the checkpoint holds a fingerprint of them). A new flag of `train_torch` is compared automatically; add it to the parametrised refusal test in `tests/pytorch/test_train_torch.py`.
-- **NumPy is the only runtime dependency of the engine, the data code and `train_engine`.** PyTorch is needed only by `fraudnet.pytorch` and `train_torch`, is not in `pyproject.toml`, and is installed separately.
+- **NumPy is the only runtime dependency of the engine, the data code, `train_engine` and the whole evaluation.** PyTorch is needed only by `fraudnet.pytorch`, `train_torch` and `score_torch`, is not in `pyproject.toml`, and is installed separately. scikit-learn is needed only by `train_trees` and `score_trees`.
+- **A tree model is saved with `pickle` and opened only if it is the file the run wrote.** `train_trees` records the SHA-256 of `model.pkl` in `metrics.json`, and `load_model` refuses a file that differs, before opening it.
+- **The cost figures rest on two assumed numbers**, the defaults of `Costs`: 10 for a false alarm and the amount plus 20 for a missed fraud. Any figure that depends on them has to say so.
 
 ## Exercises: leave them unwritten
 
@@ -88,17 +107,18 @@ Each milestone deliberately leaves two small functions for the repository's auth
 
 - Do not implement an exercise, and do not treat its `NotImplementedError` or its `xfail` tests as defects.
 - When asked for help with one, give a hint or point at the bug. Do not write the solution.
-- Exercises are switched off by default (a flag such as `--dropout`), so nothing else depends on them. The code around each one is written and tested separately with a stand-in; for example, the tests of the PyTorch script replace `Dropout` with `torch.nn.Dropout`.
+- Exercises are switched off by default (a flag such as `--dropout` or `--roc-auc`), so nothing else depends on them. The code around each one is written and tested separately with a stand-in; for example, the tests of the PyTorch script replace `Dropout` with `torch.nn.Dropout`. Where no library function can stand in, the stand-in is deliberately not a solution: the report's tests replace `roc_auc` and `bootstrap_interval` with functions that only show what they were called with.
 - When the author finishes one, its tests report `XPASS`: remove the marker, and update the Open items table in that milestone's progress record.
 
-The open exercises are listed under Open items in the newest `docs/PROGRESS-m<N>-*.md`. At the time of writing none is open. All six are written and their tests run as ordinary tests: `Tensor.tanh` and the momentum branch of `SGD.step` (milestone 1), `time_of_day_features` and `should_stop` (milestone 2), and `Dropout.forward` in `pytorch/model.py` and `warmup_cosine` in `pytorch/schedule.py` (exercises 5 and 6, milestone 3). The next two will come with milestone 4. The script tests that were written with a stand-in for an exercise keep it after the exercise is done, so they go on testing the code around it on its own.
+The open exercises are listed under Open items in the newest `docs/PROGRESS-m<N>-*.md`. At the time of writing two are open, both from milestone 4: `roc_auc` in `metrics.py` (exercise 7, behind `evaluate --roc-auc`) and `bootstrap_interval` in `evaluation/bootstrap.py` (exercise 8, behind `evaluate --bootstrap`). The six earlier ones are written and their tests run as ordinary tests: `Tensor.tanh` and the momentum branch of `SGD.step` (milestone 1), `time_of_day_features` and `should_stop` (milestone 2), and `Dropout.forward` in `pytorch/model.py` and `warmup_cosine` in `pytorch/schedule.py` (exercises 5 and 6, milestone 3). The script tests that were written with a stand-in for an exercise keep it after the exercise is done, so they go on testing the code around it on its own.
 
 ## Tests
 
-- **No test may need the real dataset or the network.** `tests/conftest.py` provides `make_transactions`, `write_csv` and `csv_file`, which build a small file in the real format. Downloads are tested with `file://` URLs and a scripted replacement for `_fetch`.
+- **No test may need the real dataset or the network.** `tests/conftest.py` provides `make_transactions`, `write_csv` and `csv_file`, which build a small file in the real format, and `seal`, which replaces one part of the prepared data with a stand-in that fails when its rows are read. Downloads are tested with `file://` URLs and a scripted replacement for `_fetch`.
 - `tests/data/test_real_file.py` checks the facts stated in ADR 003 against the real file and is skipped when `data/creditcard.csv` is absent, as is the one real-file test in `tests/pytorch/test_training_parity.py`.
-- Everything under `tests/pytorch/`, and `tests/engine/test_torch_parity.py`, is skipped when PyTorch is not installed. Each of those files calls `pytest.importorskip("torch")` before it imports code that needs PyTorch, which is why ruff's rule E402 is switched off for `tests/pytorch/` in `pyproject.toml`. Tests that need a graphics processor skip themselves without one.
-- **CI runs the suite twice** (`.github/workflows/ci.yml`, on every pull request and every push to `main`): once with only what `pyproject.toml` lists, together with `ruff check` and `ruff format --check`, and once with the CPU build of PyTorch added. The runners have neither the dataset nor a graphics processor, so the tests that need one are skipped there and run only on a machine that has it.
+- Everything under `tests/pytorch/`, and `tests/engine/test_torch_parity.py`, is skipped when PyTorch is not installed. Each of those files calls `pytest.importorskip("torch")` before it imports code that needs PyTorch, which is why ruff's rule E402 is switched off for `tests/pytorch/` in `pyproject.toml`. Tests that need a graphics processor skip themselves without one. `tests/test_train_trees.py` and `tests/evaluation/test_sklearn_reference.py` are skipped when scikit-learn is not installed; they call `pytest.importorskip("sklearn")` as a bare statement, which ruff accepts ahead of imports.
+- **The evaluation code is held against scikit-learn**, as the engine is held against PyTorch: where scikit-learn has the same measure, `tests/evaluation/test_sklearn_reference.py` demands agreement.
+- **CI runs the suite twice** (`.github/workflows/ci.yml`, on every pull request and every push to `main`): once with only what `pyproject.toml` lists, together with `ruff check` and `ruff format --check`, and once with the CPU build of PyTorch and scikit-learn added. The runners have neither the dataset nor a graphics processor, so the tests that need one are skipped there and run only on a machine that has it.
 - The test folders have no `__init__.py`, so **every test file name must be unique across folders**. Two files with the same name break collection.
 - A new `Tensor` operation needs an entry in `CASES` in `tests/engine/test_ops_gradcheck.py`, which checks its forward value against plain NumPy and its backward function against a numerical gradient.
 - Write tests that would fail against a plausibly broken implementation. Reviews of both milestones found tests that passed against planted bugs, such as an assertion that read back a constant the code had just written. Prefer recomputing the expected value independently, for example from the reloaded model.

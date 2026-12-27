@@ -32,12 +32,27 @@ def test_each_part_holds_the_rows_of_its_time_range(make_transactions):
     assert data.train.frauds == labels[in_train].sum()
 
 
+def test_each_part_carries_the_amounts_of_its_own_rows_unscaled(make_transactions):
+    transactions = make_transactions(rows=1200)
+    seconds, amount = transactions.seconds, transactions.amount
+
+    data = prepare(transactions)
+
+    in_train = seconds < VALIDATION_FROM
+    in_test = seconds >= TEST_FROM
+    np.testing.assert_array_equal(data.train.amount, amount[in_train])
+    np.testing.assert_array_equal(data.validation.amount, amount[~in_train & ~in_test])
+    np.testing.assert_array_equal(data.test.amount, amount[in_test])
+    assert len(set(amount.tolist())) > 1000  # the amounts differ, so a mix-up of rows would show
+
+
 def test_parts_have_the_shapes_the_engine_expects(make_transactions):
     data = prepare(make_transactions(rows=600))
 
     for part in (data.train, data.validation, data.test):
         assert part.x.shape == (part.rows, 29)
         assert part.y.shape == (part.rows, 1)
+        assert part.amount.shape == (part.rows,)
     assert len(data.feature_names) == 29
 
 
