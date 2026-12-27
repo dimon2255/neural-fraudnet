@@ -63,7 +63,16 @@ class Dropout(nn.Module):
         self.p = p
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        raise NotImplementedError("Exercise 5: implement Dropout.forward")
+        if not self.training:
+            return x
+
+        if self.p == 0:
+            return x
+
+        x_rand = torch.rand_like(x)
+        mask = x_rand > self.p
+
+        return mask * x / (1 - self.p)
 
 
 class TorchMLP(nn.Module):

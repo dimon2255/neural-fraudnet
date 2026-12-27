@@ -18,9 +18,6 @@ from fraudnet.pytorch.model import Dropout, TorchMLP
 from fraudnet.pytorch.schedule import warmup_cosine
 from fraudnet.train_torch import main
 
-exercise_5 = pytest.mark.xfail(
-    raises=NotImplementedError, reason="Exercise 5: Dropout.forward is not written yet"
-)
 exercise_6 = pytest.mark.xfail(
     raises=NotImplementedError, reason="Exercise 6: warmup_cosine is not written yet"
 )
@@ -33,7 +30,6 @@ def values(shape=(2000, 50), seed=0):
     return 1.0 + torch.rand(shape, generator=torch.Generator().manual_seed(seed))
 
 
-@exercise_5
 def test_dropout_changes_nothing_in_evaluation_mode():
     layer = Dropout(0.5).eval()
     x = values()
@@ -41,7 +37,6 @@ def test_dropout_changes_nothing_in_evaluation_mode():
     assert torch.equal(layer(x), x)
 
 
-@exercise_5
 def test_dropout_at_rate_zero_changes_nothing_in_training_mode():
     layer = Dropout(0.0).train()
     x = values()
@@ -49,7 +44,6 @@ def test_dropout_at_rate_zero_changes_nothing_in_training_mode():
     assert torch.equal(layer(x), x)
 
 
-@exercise_5
 @pytest.mark.parametrize("p", [0.2, 0.5, 0.8])
 def test_in_training_each_value_is_dropped_or_scaled_up(p):
     torch.manual_seed(0)
@@ -65,7 +59,6 @@ def test_in_training_each_value_is_dropped_or_scaled_up(p):
     assert (~kept).float().mean().item() == pytest.approx(p, abs=0.01)
 
 
-@exercise_5
 def test_dropout_keeps_the_average_where_it_was():
     torch.manual_seed(1)
     layer = Dropout(0.3).train()
@@ -74,7 +67,6 @@ def test_dropout_keeps_the_average_where_it_was():
     assert layer(x).mean().item() == pytest.approx(x.mean().item(), rel=0.01)
 
 
-@exercise_5
 def test_dropout_makes_a_fresh_choice_for_every_value_on_every_call():
     torch.manual_seed(2)
     layer = Dropout(0.5).train()
@@ -89,7 +81,6 @@ def test_dropout_makes_a_fresh_choice_for_every_value_on_every_call():
         assert 0.0 < kept_share.min().item() and kept_share.max().item() < 1.0
 
 
-@exercise_5
 def test_dropout_keeps_the_precision_of_its_input():
     layer = Dropout(0.5).train()
 
@@ -97,7 +88,6 @@ def test_dropout_keeps_the_precision_of_its_input():
     assert layer(values()).dtype == torch.float32
 
 
-@exercise_5
 def test_the_gradient_flows_through_the_survivors_only():
     torch.manual_seed(3)
     layer = Dropout(0.25).train()
@@ -111,7 +101,6 @@ def test_the_gradient_flows_through_the_survivors_only():
     torch.testing.assert_close(x.grad[kept], torch.full_like(x.grad[kept], 1 / (1 - 0.25)))
 
 
-@exercise_5
 def test_a_network_with_dropout_is_random_in_training_and_fixed_in_evaluation():
     torch.manual_seed(4)
     model = TorchMLP(in_features=4, hidden_sizes=[64], dropout=0.5)
@@ -123,7 +112,6 @@ def test_a_network_with_dropout_is_random_in_training_and_fixed_in_evaluation():
     assert torch.equal(model(x), model(x))
 
 
-@exercise_5
 def test_dropout_draws_its_choices_from_pytorchs_seeded_generator():
     # A repeated run and a resumed run both rely on this. The training script
     # seeds PyTorch's generator and the checkpoint stores it. Choices drawn
@@ -142,7 +130,6 @@ def test_dropout_draws_its_choices_from_pytorchs_seeded_generator():
     assert not torch.equal(other, first)  # another seed, other values
 
 
-@exercise_5
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="no graphics processor here")
 def test_dropout_works_on_the_graphics_processor_too():
     # The random numbers have to be made where `x` is. `torch.rand_like(x)`
@@ -168,7 +155,6 @@ def script_history(path, run_dir, *extra):
     ]
 
 
-@exercise_5
 def test_the_script_trains_with_dropout_and_repeats_the_run_from_its_seed(csv_file, tmp_path):
     path, _ = csv_file
 
