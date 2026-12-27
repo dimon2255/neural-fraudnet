@@ -18,10 +18,6 @@ from fraudnet.pytorch.model import Dropout, TorchMLP
 from fraudnet.pytorch.schedule import warmup_cosine
 from fraudnet.train_torch import main
 
-exercise_6 = pytest.mark.xfail(
-    raises=NotImplementedError, reason="Exercise 6: warmup_cosine is not written yet"
-)
-
 # ------------------------------------------------------------------ exercise 5
 
 
@@ -171,7 +167,6 @@ def test_the_script_trains_with_dropout_and_repeats_the_run_from_its_seed(csv_fi
 # ------------------------------------------------------------------ exercise 6
 
 
-@exercise_6
 @pytest.mark.parametrize(
     ("step", "expected"),
     [
@@ -193,7 +188,6 @@ def test_warmup_cosine_at_known_points(step, expected):
     )
 
 
-@exercise_6
 def test_warmup_cosine_rises_then_falls_and_stays_between_zero_and_one():
     factors = [warmup_cosine(step, warmup_steps=20, total_steps=300) for step in range(301)]
 
@@ -205,14 +199,12 @@ def test_warmup_cosine_rises_then_falls_and_stays_between_zero_and_one():
     assert max(factors) == 1.0
 
 
-@exercise_6
 def test_warmup_cosine_with_a_single_warmup_step_starts_at_the_full_rate():
     assert warmup_cosine(0, warmup_steps=1, total_steps=10) == pytest.approx(1.0)
     assert warmup_cosine(1, warmup_steps=1, total_steps=10) == pytest.approx(1.0)
     assert warmup_cosine(10, warmup_steps=1, total_steps=10) == pytest.approx(0.0, abs=1e-12)
 
 
-@exercise_6
 def test_the_script_trains_with_the_schedule(csv_file, tmp_path):
     path, _ = csv_file
 

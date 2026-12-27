@@ -12,7 +12,7 @@ The repository now holds the network twice, and the two are tied together on the
 2. **PyTorch does not change the result.** Trained by its own script from its own starting weights, the PyTorch network reaches a validation average precision of 0.857, against 0.859 for the engine. The difference is well inside the spread between seeds. The finding of milestone 2 stands in PyTorch too: the network ranks frauds no better than a single linear layer.
 3. **PyTorch is slower here, and its graphics processor slower still.** One epoch takes the engine 0.15 seconds, PyTorch 0.33 seconds on the processor and 0.48 seconds on the graphics processor. The network is so small that the cost of an update is bookkeeping, not arithmetic.
 
-Two small pieces were deliberately left unwritten as exercises for the repository author. Neither is needed for the three results above. The first, the forward pass of the dropout layer, was written on 2026-12-26, after the milestone was merged; what it changes on the real data is under Results. The second, the learning-rate schedule, is still open (see Open items).
+Two small pieces were deliberately left unwritten as exercises for the repository author. Neither is needed for the three results above. Both were written on 2026-12-26, after the milestone was merged: the forward pass of the dropout layer, and the formula of the learning-rate schedule. What each changes on the real data is under Results.
 
 ## Phases
 
@@ -23,7 +23,7 @@ Two small pieces were deliberately left unwritten as exercises for the repositor
 | The training loop (`pytorch/training.py`) | Done |
 | Parity of whole training runs with the engine (`pytorch/parity.py`) | Done |
 | The model file, checkpoints and exact resuming (`pytorch/saving.py`) | Done |
-| Learning-rate schedules (`pytorch/schedule.py`) | Done, except the schedule's formula |
+| Learning-rate schedules (`pytorch/schedule.py`) | Done. The schedule's formula, exercise 6, was written on 2026-12-26 |
 | Command-line training script (`train_torch.py`), sharing its common parts with `train_engine.py` (`runs.py`) | Done |
 | Results on the real data | Done |
 | A check of the tests against planted bugs | Done |
@@ -153,15 +153,39 @@ A run with dropout was also interrupted and resumed on the real data: no weight 
 
 One detail of the layer was measured while it was written. PyTorch's random numbers run from 0 up to, and not including, 1, so exactly 0 can come up. A first version of the layer dropped a value whenever its number was not above the rate, which at a rate of 0 dropped the values whose number was exactly 0: 5 of 160 million. The final version returns its input untouched at a rate of 0, as PyTorch's own layer does, and dropped none of the same 160 million.
 
+### The learning-rate schedule (exercise 6)
+
+With `--schedule warmup-cosine` the learning rate no longer stays at 0.001. It rises in equal steps over the first 5% of the updates and then falls to zero along half a cosine wave. Each line is five runs of `train_torch`, seeds 0 to 4, made on 2026-12-26. The average precision is that of the last epoch, on the validation part.
+
+| Weight decay | Learning rate | Epochs | Average precision, mean of 5 seeds | Lowest and highest seed | Frauds caught at probability 0.5, of 96 | False alarms at probability 0.5 |
+|---|---|---|---|---|---|---|
+| 0.001 | constant | 20 | 0.857 | 0.855 to 0.859 | 68 to 79 | 4 to 13 |
+| 0.001 | warm-up, then cosine | 20 | 0.855 | 0.849 to 0.861 | 72 to 79 | 9 to 15 |
+| none | constant | 40 | 0.706 | 0.580 to 0.787 | 62 to 78 | 35 to 101 |
+| none | warm-up, then cosine | 40 | 0.800 | 0.763 to 0.828 | 74 to 80 | 33 to 55 |
+
+The first and third lines are repeated from the tables above.
+
+How to read this:
+
+- **With the default settings the schedule changes nothing that can be told apart.** 0.855 against 0.857 is a difference of 0.002, inside the spread between seeds. The default run was already training well at a constant rate, so there was little for a schedule to improve.
+- **Without weight decay it limits the overfitting, as a side effect.** The run ends at 0.800 where the constant rate ends at 0.706, and the validation loss ends at 0.007 where it had ended at 0.016. A schedule is not built as a guard against overfitting. It helps here because the learning rate falls towards zero, so the late epochs, in which the damage is done, change the weights less and less. In seed 0 the validation average precision was 0.809 after epoch 10 and 0.814 after epoch 40.
+- **It still falls short of weight decay**, by 0.06, and its false alarms stay in the dozens. Side by side, the default run with weight decay scores 0.857 after its 20 epochs. On the run without weight decay, of up to 40 epochs, the figures are: early stopping 0.827 (milestone 2, with the engine), dropout at a rate of 0.5 0.822, the schedule 0.800, dropout at a rate of 0.2 0.788, and no guard 0.706. Those four guards overlap in their ranges of seeds, so their order among themselves is not established. Each of them is clearly below weight decay and clearly above no guard on the mean, though the lowest dropout seed at 0.2 is below the highest seed with no guard.
+- **Only one shape of schedule was tried**: a warm-up of 5% and a decay to zero, at the default learning rate.
+
+The learning rates of a real run were also recorded, update by update, in a run of 10 epochs (2,830 updates, of which 142 are warm-up). The first update was made at 0.000007, which is 0.001 divided by 142. The rate reached 0.001 at update 141, the last of the warm-up, stood at 0.0005 half-way down, and the last update was made at 3.4e-10. It rose at every update of the warm-up and fell at every update after it.
+
+That run was also interrupted in epoch 6 and resumed. The resumed run gave the measurements of the uninterrupted one in every epoch and the same final weights, and a second uninterrupted run with the same seed was identical to the first.
+
 ## Evidence
 
 Command: `python -m pytest -q`, run on 2026-12-26 with the versions above, with the dataset file present and a graphics processor available.
 
-Result: 415 passed and 12 expected failures, none skipped. The 12 expected failures are the tests of exercise 6, which is not written yet. `ruff check` and `ruff format --check` report no findings.
+Result: 427 passed, none skipped, and no expected failures left. `ruff check` and `ruff format --check` report no findings.
 
-An earlier run on the same day, before exercise 5 was written, gave 402 passed and 25 expected failures. That is the state the two reviews and the planted-bug runs below refer to. The 13 tests of exercise 5 have since moved from expected failures to passes.
+Two earlier runs on the same day show the exercises being closed. Before either was written the result was 402 passed and 25 expected failures; that is the state the two reviews and the planted-bug runs below refer to. After exercise 5 it was 415 passed and 12 expected failures. The 25 exercise tests have all moved from expected failures to passes.
 
-Before this milestone the result was 246 passed. Of the 169 new passing tests, 162 are the PyTorch side, 13 of them the tests of exercise 5, and 3 are the import rules. The other 4 were added to the tests of the engine's script, `tests/test_train_engine.py`: one for the time-of-day flag, and three for the order in which a run folder is written. The remaining tests of milestones 1 and 2 are unchanged and still pass.
+Before this milestone the result was 246 passed. Of the 181 new passing tests, 174 are the PyTorch side, 25 of them the tests of the two exercises, and 3 are the import rules. The other 4 were added to the tests of the engine's script, `tests/test_train_engine.py`: one for the time-of-day flag, and three for the order in which a run folder is written. The remaining tests of milestones 1 and 2 are unchanged and still pass.
 
 The suite also ran on GitHub's servers when the pull request for this milestone was opened, on 2026-12-26. That was its first run on Linux, and the first with a PyTorch other than the one on the laptop: Python 3.12.16, NumPy 2.5.5, and PyTorch 2.16.0 in its CPU build.
 
@@ -190,6 +214,7 @@ What the passing tests establish:
 - **The two scripts write the same layout** of `metrics.json`. In the PyTorch script the learning rate, the weight decay, the batch size, the precision, the seed, the hidden sizes, the class weight and the time-of-day flag are each shown to reach the training.
 - **The import rules hold.** The engine, the data code and `train_engine` import in a fresh interpreter without loading PyTorch, and no file outside `pytorch/` and `train_torch.py` contains an import of it.
 - **The dropout layer of exercise 5 does what its description says.** In evaluation it returns its input. In training, at rates of 0.2, 0.5 and 0.8, the share of 100,000 values it drops is within 0.01 of the rate, every surviving value is divided by 1 minus the rate, and the average stays where it was. The choice is made afresh for every value on every call. The precision of the input is kept, and the gradient flows through the survivors only. The choices come from PyTorch's seeded generator, so the same seed drops the same values, and the layer works on the graphics processor. The training script repeats a run with dropout from its seed.
+- **The schedule of exercise 6 follows its formula.** With 20 warm-up updates out of 100, the factor is 0.05 at the first update, 0.5 at the tenth and 1 at the twentieth. In the decay it is 1 at the start, then 0.854, 0.5 and 0.146 after each further quarter, and 0 at the end and at any update after it. It rises at every warm-up update and falls at every update after, stays between 0 and 1, and is a plain number. With a single warm-up update it starts at the full rate. The training script runs with it.
 
 Commands for the results, run from the repository root on 2026-12-26:
 
@@ -212,6 +237,13 @@ for seed in 0 1 2 3 4; do python -m fraudnet.train_torch --weight-decay 0 --drop
 for seed in 0 1 2 3 4; do python -m fraudnet.train_torch --dropout 0.2 --seed $seed --run-dir runs/dropout-0.2-with-decay-seed$seed; done
 ```
 
+Commands for the schedule table, run on 2026-12-26 after exercise 6 was written:
+
+```bash
+for seed in 0 1 2 3 4; do python -m fraudnet.train_torch --schedule warmup-cosine --seed $seed --run-dir runs/schedule-seed$seed; done
+for seed in 0 1 2 3 4; do python -m fraudnet.train_torch --weight-decay 0 --epochs 40 --schedule warmup-cosine --seed $seed --run-dir runs/schedule-no-decay-seed$seed; done
+```
+
 Each parity run writes its comparison to `parity.json`, and each training run its measurements, including the seconds per epoch, to `metrics.json`.
 
 What this evidence does not establish:
@@ -220,11 +252,11 @@ What this evidence does not establish:
 - **Agreement to the last digit on another machine or another version.** The parity runs on the real data were made on one machine with one version each of NumPy and PyTorch. On GitHub's Linux servers, with a newer PyTorch, only the tests ran, on small files, and the tests would accept a difference a million times larger than the one measured here.
 - **That a graphics processor always repeats a run.** One test interrupts and resumes a short run on the graphics processor and requires the result of the uninterrupted run, exactly. It passed every time it was run here. PyTorch does not promise that in general. Two runs of 10 epochs with dropout on the graphics processor, with the same seed, were compared on the real data and were identical; no two full-length runs were.
 - **That PyTorch would be slower on a larger network.** See Speed.
-- **Anything about the learning-rate schedule.** Exercise 6 is not written, so the schedule has not been tried on the real data.
+- **What the schedule does elsewhere.** One shape was tried, at one learning rate, on this small network and on the validation part only.
 - **What dropout does elsewhere.** It was tried at two rates, on this small network and on the validation part only. Nothing here says how it behaves on a larger network or at other rates.
 - **That `metrics.json` is always written whole.** It is written directly, and not to a second file that is then renamed, as the checkpoint is. A failure during that one write could leave a cut-off file. This was read from the code by the second reviewer and not tried. Such a file would not open as a summary, so it could not be mistaken for the description of another model.
 
-Six parts of the evidence came from one-off scripts that are not in the repository: the measurements for ADR 004, the tables under "Precision and device", the resuming check on the real data, the comparison of runs made before and after the fixes (see Review), the resuming check with dropout and the count of dropped values at a rate of 0, and the planted-bug runs described next. The tables under "The two implementations agree", "The PyTorch network trained by its own script" and "Speed" are read from the files the commands above write, and can be repeated with those commands.
+Seven parts of the evidence came from one-off scripts that are not in the repository: the measurements for ADR 004, the tables under "Precision and device", the resuming check on the real data, the comparison of runs made before and after the fixes (see Review), the resuming check with dropout and the count of dropped values at a rate of 0, the learning rates and the resuming check of a run with the schedule, and the planted-bug runs described next. The tables under "The two implementations agree", "The PyTorch network trained by its own script" and "Speed" are read from the files the commands above write, and can be repeated with those commands.
 
 ## Planted bugs
 
@@ -337,16 +369,10 @@ What the confirmation did not cover: this record beyond the test counts and the 
 | Item | Owner | Where | Status |
 |---|---|---|---|
 | Exercise 5: write `Dropout.forward` (drop a random share of the hidden values in training, and nothing in evaluation) | Repository author | `src/fraudnet/pytorch/model.py` | Done on 2026-12-26 |
-| Exercise 6: write `warmup_cosine` (the learning-rate factor: a linear warm-up, then half a cosine wave down to zero) | Repository author | `src/fraudnet/pytorch/schedule.py` | Open |
-| Remove the expected-failure markers of an exercise once its tests pass | Repository author | `tests/pytorch/test_exercises_5_and_6.py` | Done for exercise 5 on 2026-12-26; open for exercise 6 |
+| Exercise 6: write `warmup_cosine` (the learning-rate factor: a linear warm-up, then half a cosine wave down to zero) | Repository author | `src/fraudnet/pytorch/schedule.py` | Done on 2026-12-26 |
+| Remove the expected-failure markers of an exercise once its tests pass | Repository author | `tests/pytorch/test_exercises_5_and_6.py` | Done for both on 2026-12-26 |
 
-One exercise remains, and it does not block milestone 4. Each exercise is switched on by a flag of `train_torch` that is off by default: `--dropout` for exercise 5 and `--schedule warmup-cosine` for exercise 6. The code around both was written and tested with stand-ins: the model places the dropout layers, the loop moves a schedule one step per update, and a checkpoint carries what both need in order to resume. Exercise 5 has been tried on the real data; see "Dropout on the overfitting run" under Results.
-
-Once exercise 6 is written, it can be tried on the real data too:
-
-```bash
-python -m fraudnet.train_torch --schedule warmup-cosine
-```
+No open items remain. Each exercise is switched on by a flag of `train_torch` that is off by default: `--dropout` for exercise 5 and `--schedule warmup-cosine` for exercise 6. The code around both was written and tested with stand-ins before the exercises were done: the model places the dropout layers, the loop moves a schedule one step per update, and a checkpoint carries what both need in order to resume. Both have been tried on the real data; see "Dropout on the overfitting run" and "The learning-rate schedule" under Results.
 
 ## Next
 

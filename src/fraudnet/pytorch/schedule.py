@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LambdaLR, LRScheduler
 
@@ -47,7 +49,15 @@ def warmup_cosine(step: int, warmup_steps: int, total_steps: int) -> float:
     it needs, and `min(progress, 1.0)` keeps the factor at 0 after the end.
     The tests in tests/pytorch/test_exercises_5_and_6.py tell you when it is right.
     """
-    raise NotImplementedError("Exercise 6: implement warmup_cosine")
+
+    if step < warmup_steps:
+        return (step + 1) / warmup_steps
+
+    progress = (step - warmup_steps) / (total_steps - warmup_steps)
+
+    progress = min(progress, 1.0)
+
+    return 0.5 * (1 + math.cos(math.pi * progress))
 
 
 def make_schedule(
