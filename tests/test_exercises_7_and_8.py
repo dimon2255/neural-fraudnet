@@ -16,9 +16,6 @@ from fraudnet import evaluate, score_engine, train_engine
 from fraudnet.evaluation import bootstrap_interval, load_scores
 from fraudnet.metrics import average_precision, roc_auc
 
-exercise_7 = pytest.mark.xfail(
-    raises=NotImplementedError, reason="Exercise 7: roc_auc is not written yet"
-)
 exercise_8 = pytest.mark.xfail(
     raises=NotImplementedError, reason="Exercise 8: bootstrap_interval is not written yet"
 )
@@ -47,7 +44,6 @@ def ranking(seed=0, rows=2000, fraud_rate=0.1, lift=1.5, decimals=None):
     return labels, scores
 
 
-@exercise_7
 def test_a_hand_worked_area():
     labels = [1, 0, 1, 0]
     scores = [0.9, 0.8, 0.7, 0.1]
@@ -57,7 +53,6 @@ def test_a_hand_worked_area():
     assert roc_auc(labels, scores) == 0.75
 
 
-@exercise_7
 def test_every_fraud_on_top_scores_one_and_every_fraud_at_the_bottom_scores_zero():
     labels = [0, 0, 0, 1, 1]
 
@@ -65,7 +60,6 @@ def test_every_fraud_on_top_scores_one_and_every_fraud_at_the_bottom_scores_zero
     assert roc_auc(labels, [5, 4, 3, 2, 1]) == 0.0
 
 
-@exercise_7
 def test_a_pair_with_equal_scores_counts_as_half():
     assert roc_auc([1, 0], [0.5, 0.5]) == 0.5
     assert roc_auc([1, 1, 0, 0, 0], [7, 7, 7, 7, 7]) == 0.5
@@ -73,12 +67,10 @@ def test_a_pair_with_equal_scores_counts_as_half():
     assert roc_auc([1, 1, 0, 0], [2, 1, 1, 0]) == 0.875
 
 
-@exercise_7
 def test_the_area_is_a_plain_float():
     assert type(roc_auc([1, 0, 1, 0], [0.9, 0.8, 0.7, 0.1])) is float
 
 
-@exercise_7
 @pytest.mark.parametrize("decimals", [None, 1, 0])
 def test_only_the_order_of_the_scores_matters(decimals):
     labels, scores = ranking(decimals=decimals)
@@ -90,7 +82,6 @@ def test_only_the_order_of_the_scores_matters(decimals):
     assert 0.7 < area < 0.95
 
 
-@exercise_7
 @pytest.mark.parametrize("decimals", [None, 0])
 def test_turning_the_scores_upside_down_gives_the_rest_of_the_area(decimals):
     labels, scores = ranking(seed=1, decimals=decimals)
@@ -98,7 +89,6 @@ def test_turning_the_scores_upside_down_gives_the_rest_of_the_area(decimals):
     assert roc_auc(labels, -scores) == pytest.approx(1 - roc_auc(labels, scores), abs=1e-12)
 
 
-@exercise_7
 @pytest.mark.parametrize("decimals", [None, 0])
 def test_swapping_the_two_classes_gives_the_rest_of_the_area(decimals):
     labels, scores = ranking(seed=2, decimals=decimals)
@@ -106,7 +96,6 @@ def test_swapping_the_two_classes_gives_the_rest_of_the_area(decimals):
     assert roc_auc(1 - labels, scores) == pytest.approx(1 - roc_auc(labels, scores), abs=1e-12)
 
 
-@exercise_7
 def test_the_order_of_the_rows_does_not_matter():
     labels, scores = ranking(seed=3, decimals=1)
     shuffle = np.random.default_rng(0).permutation(len(labels))
@@ -116,7 +105,6 @@ def test_the_order_of_the_rows_does_not_matter():
     )
 
 
-@exercise_7
 @pytest.mark.parametrize("fraud_rate", [0.5, 0.05, 0.005])
 def test_a_random_ranking_scores_about_a_half_whatever_the_fraud_rate(fraud_rate):
     labels, scores = ranking(seed=4, rows=40_000, fraud_rate=fraud_rate, lift=0.0)
@@ -126,7 +114,6 @@ def test_a_random_ranking_scores_about_a_half_whatever_the_fraud_rate(fraud_rate
     assert average_precision(labels, scores) < 3 * fraud_rate + 0.01
 
 
-@exercise_7
 def test_the_area_flatters_a_model_on_rare_fraud():
     """Ten frauds among 10,000 genuine rows, each fraud above 99 in 100 of them.
 
@@ -142,21 +129,18 @@ def test_the_area_flatters_a_model_on_rare_fraud():
     assert average_precision(labels, scores) < 0.06
 
 
-@exercise_7
 def test_model_output_of_shape_rows_by_one_is_accepted():
     labels, scores = ranking(seed=5)
 
     assert roc_auc(labels.reshape(-1, 1), scores.reshape(-1, 1)) == roc_auc(labels, scores)
 
 
-@exercise_7
 @pytest.mark.parametrize("labels", [[0, 0, 0], [1, 1, 1]])
 def test_the_area_needs_a_fraud_and_a_genuine_row(labels):
     with pytest.raises(ValueError):
         roc_auc(labels, [0.1, 0.2, 0.3])
 
 
-@exercise_7
 @pytest.mark.parametrize("decimals", [None, 1, 0])
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_the_area_matches_scikit_learn(seed, decimals):
@@ -168,7 +152,6 @@ def test_the_area_matches_scikit_learn(seed, decimals):
     )
 
 
-@exercise_7
 def test_the_area_is_computed_on_a_part_the_size_of_the_validation_part():
     """47,445 rows with 96 frauds: 4.5 million pairs."""
     labels, scores = ranking(seed=6, rows=47_445, fraud_rate=0.002, lift=3.0)
@@ -176,7 +159,6 @@ def test_the_area_is_computed_on_a_part_the_size_of_the_validation_part():
     assert 0.9 < roc_auc(labels, scores) < 1.0
 
 
-@exercise_7
 def test_the_evaluation_script_reports_the_area(csv_file, tmp_path):
     run_dir = scored_run(csv_file, tmp_path)
 

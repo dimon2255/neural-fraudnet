@@ -157,4 +157,15 @@ def roc_auc(labels, scores) -> float:
     The tests in tests/test_exercises_7_and_8.py tell you when it is right.
     """
     y, s = as_vectors(labels, scores)
-    raise NotImplementedError("Exercise 7: implement roc_auc")
+
+    frauds = s[y == 1]
+    genuines = s[y == 0]
+
+    pairs = frauds[:, None] > genuines[None, :]
+
+    if pairs.size == 0:
+        raise ValueError("no pair exists")
+
+    auc_roc = np.mean((pairs) + 0.5 * (frauds[:, None] == genuines[None, :]))
+
+    return float(auc_roc)

@@ -4,7 +4,7 @@ Decisions are in [ADR 005](adr/005-evaluation.md), which also holds the plan for
 
 ## Status
 
-**Built and measured on the validation part, 2026-12-27. The test part has not been scored.** It is opened once, as the last step of this milestone, after exercises 7 and 8 are written. Until then every figure in this record is a validation figure.
+**Built and measured on the validation part, 2026-12-27. The test part has not been scored.** It is opened once, as the last step of this milestone, after exercises 7 and 8 are written. Exercise 7 was written on 2026-12-29; exercise 8 is open. Until then every figure in this record is a validation figure.
 
 What the validation part shows, in short:
 
@@ -24,7 +24,7 @@ What the validation part shows, in short:
 | 5 | Exercises 7 and 8 left as stubs, with their tests | Done |
 | 6 | Results on the validation part | Done |
 | 7 | Planted bugs and an independent review | Done |
-| 8 | The one measurement on the test part | Waits for exercises 7 and 8 |
+| 8 | The one measurement on the test part | Waits for exercise 8. Exercise 7 was written on 2026-12-29 |
 
 ## Results
 
@@ -158,6 +158,26 @@ Four of the five are thousands of places down the network's ranking. No cut reac
 
 This is why every model's cost settles near the same figure, and why the comparison between models and between rules turns on single frauds. It also bounds what any cut can do here. The models find the frauds that look like fraud, and on this data those are mostly small ones.
 
+### The area under the ROC curve (exercise 7)
+
+`roc_auc` was written by the repository's author on 2026-12-29. These are its figures on the validation part, beside the average precision from the Ranking table:
+
+| Model | Validation area under the ROC curve | Lowest to highest seed | Validation average precision |
+|---|---|---|---|
+| Network, by the engine | 0.974 | 0.968 to 0.978 | 0.859 |
+| Network, by PyTorch | 0.971 | 0.966 to 0.976 | 0.857 |
+| Linear layer | 0.974 | 0.970 to 0.978 | 0.856 |
+| Gradient-boosted trees | 0.991 | One model | 0.826 |
+
+A random ranking scores 0.5 on the area and about 0.002 on average precision.
+
+- **The two measures put the models in opposite orders.** The trees have the highest area and the lowest average precision.
+- **The area is decided by the frauds ranked lowest, and average precision by the top of the ranking.** For the PyTorch network with seed 0, 60 of the 96 frauds have no genuine row above them. A genuine row outscores a fraud in 135,230 of its 4.5 million pairs (a tie counted as half), and the ten lowest-ranked frauds account for 99.6% of those. The tree model has only 30 frauds with no genuine row above them, which is what its lower average precision shows, but it loses 40,421 pairs in all: its lowest-ranked fraud has 13,170 genuine rows above it, where the network's has 47,217 of the 47,349.
+- **Average precision barely sees that difference.** When a fraud moves from place 24,767 to place 2,250, as the largest one does between the network and the trees, the precision at either place is close to zero.
+- **Which measure to believe depends on the use.** A model that is used by flagging its highest-scored transactions is described by average precision, and that stays this project's main score. The area is reported beside it and decides nothing here.
+
+How the table was made: `roc_auc` was called on the labels and logits of each run's `scores-validation.npz`, which is the call that `evaluate --roc-auc` makes. No file in a run folder was written, so the `evaluation.json` files do not hold the area yet. Over the sixteen runs the largest difference from scikit-learn's `roc_auc_score` was 1.1e-16. The counts of pairs are for one network run and the tree model; the other runs were not counted that way. Whether the trees' higher area is more than the noise of 96 frauds was not tested.
+
 ### What is expected of the test part
 
 Written before the test part is scored, so that the result can be held against it.
@@ -178,6 +198,16 @@ ruff format --check         88 files already formatted
 ```
 
 The 48 expected failures are the tests of exercises 7 and 8. Before this milestone the suite had 427 tests. The 280 new passing ones are 176 for the evaluation code, 25 for scoring and the guard on the test part, 44 for the evaluation script, 24 for the tree baseline, 8 for scoring a PyTorch run, 2 more import rules and 1 for the amounts in the split.
+
+Run again on 2026-12-29, after exercise 7 was written and its markers were removed:
+
+```
+python -m pytest -q         737 passed, 18 xfailed in 108 seconds
+ruff check                  All checks passed!
+ruff format --check         88 files already formatted
+```
+
+The 30 tests of exercise 7 have moved from expected failures to passes, and the 18 that are left are the tests of exercise 8. Whether other jobs were using the machine during that run was not checked. The run without PyTorch, scikit-learn and SciPy was not repeated, and neither were the planted bugs or the review below, which describe the code as it was on 2026-12-27.
 
 On the idle machine the whole suite took 29 and 25 seconds in two runs. Two runs made while other jobs were using the machine took 83 and 84 seconds.
 
@@ -304,13 +334,13 @@ Beyond [ADR 005](adr/005-evaluation.md):
 
 | Item | State |
 |---|---|
-| Exercise 7: `roc_auc` in `src/fraudnet/metrics.py` | Open. Its 15 tests (30 with their variants) are `xfail`. |
+| Exercise 7: `roc_auc` in `src/fraudnet/metrics.py` | Done on 2026-12-29. Its 15 tests (30 with their variants) run as ordinary tests. |
 | Exercise 8: `bootstrap_interval` in `src/fraudnet/evaluation/bootstrap.py` | Open. Its 17 tests (18 with their variants) are `xfail`. |
-| The one measurement on the test part | Waits for the two exercises. The plan is in ADR 005. |
+| The one measurement on the test part | Waits for exercise 8. The plan is in ADR 005. |
 | Validation intervals, and the paired comparison with the trees | Follow exercise 8. |
 
 To check an exercise: `python -m pytest tests/test_exercises_7_and_8.py -v`.
 
 ## Next
 
-When both exercises are written: evaluate the sixteen runs on validation once more with `--roc-auc --bootstrap 1000 --baseline runs/m4/trees`, which freezes those settings with the choices; then score each run with `--part test`, run `python -m fraudnet.evaluate ... --test` once, and record what comes out beside the expectations above.
+When exercise 8 is written too: evaluate the sixteen runs on validation once more with `--roc-auc --bootstrap 1000 --baseline runs/m4/trees`, which freezes those settings with the choices; then score each run with `--part test`, run `python -m fraudnet.evaluate ... --test` once, and record what comes out beside the expectations above.
