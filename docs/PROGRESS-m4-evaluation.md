@@ -4,11 +4,11 @@ Decisions are in [ADR 005](adr/005-evaluation.md), which also holds the plan for
 
 ## Status
 
-**Built and measured on the validation part, 2026-12-27. The test part has not been scored.** It is opened once, as the last step of this milestone, after exercises 7 and 8 are written. Exercise 7 was written on 2026-12-29; exercise 8 is open. Until then every figure in this record is a validation figure.
+**Built and measured on the validation part, 2026-12-27. The test part has not been scored.** It is opened once, as the last step of this milestone, after exercises 7 and 8 are written. Both were written on 2026-12-29, so that step is what is left, and it is taken when the repository's author says so. Until then every figure in this record is a validation figure.
 
 What the validation part shows, in short:
 
-- **The network does not beat the simpler models at ranking.** Average precision is 0.859 for the network, 0.856 for a single linear layer and 0.826 for gradient-boosted trees. The first two cannot be told apart. Whether the trees are really behind is a question for the interval that exercise 8 will add.
+- **The network does not beat the simpler models at ranking.** Average precision is 0.859 for the network, 0.856 for a single linear layer and 0.826 for gradient-boosted trees. The first two cannot be told apart. Whether the trees are really behind stays open: the interval that exercise 8 added puts the gap of 0.03 at the edge of what 96 frauds can show.
 - **Every model's probabilities are off, and two numbers fitted on validation repair most of it.** The network expects 126 to 134 frauds where there were 96. The linear layer expects 1,587. After the correction the linear layer's loss is the same as the network's.
 - **Under the assumed costs, a cut chosen by cost saves a little over half of what fraud would cost unchecked, with any of the models.** Flagging nothing costs 12,396. The best single cut brings that to about 5,850 for the network and the linear layer and 5,515 for the trees.
 - **The comparison of costs rests on one or two frauds.** Half of the fraud money in the validation part is in 16 of its 96 frauds, and those are the ones every model ranks low. The trees' whole advantage in cost is one fraud of 571.48.
@@ -24,7 +24,7 @@ What the validation part shows, in short:
 | 5 | Exercises 7 and 8 left as stubs, with their tests | Done |
 | 6 | Results on the validation part | Done |
 | 7 | Planted bugs and an independent review | Done |
-| 8 | The one measurement on the test part | Waits for exercise 8. Exercise 7 was written on 2026-12-29 |
+| 8 | The one measurement on the test part | Not made yet. Exercises 7 and 8 were both written on 2026-12-29, and the step is taken when the repository's author says so |
 
 ## Results
 
@@ -69,7 +69,7 @@ The settings were therefore searched, on the validation part, which is how the n
 A random ranking scores about 0.002.
 
 - **The network and the linear layer cannot be told apart**, as in milestones 2 and 3. The fresh runs reproduce the earlier figures.
-- **The trees are 0.03 behind all three.** [ADR 003](adr/003-dataset.md) says differences of a few hundredths are within the noise of 96 frauds, and nothing measured here says otherwise. The spread between seeds does not answer the question, because the tree model has no seed. A paired interval on the same rows will, once exercise 8 is written.
+- **The trees are 0.03 behind all three.** [ADR 003](adr/003-dataset.md) says differences of a few hundredths are within the noise of 96 frauds, and nothing measured here says otherwise. The spread between seeds does not answer the question, because the tree model has no seed. A paired interval on the same rows does, and it was added on 2026-12-29: see "Intervals from the bootstrap" below.
 
 ### Calibration
 
@@ -178,6 +178,24 @@ A random ranking scores 0.5 on the area and about 0.002 on average precision.
 
 How the table was made: `roc_auc` was called on the labels and logits of each run's `scores-validation.npz`, which is the call that `evaluate --roc-auc` makes. No file in a run folder was written, so the `evaluation.json` files do not hold the area yet. Over the sixteen runs the largest difference from scikit-learn's `roc_auc_score` was 1.1e-16. The counts of pairs are for one network run and the tree model; the other runs were not counted that way. Whether the trees' higher area is more than the noise of 96 frauds was not tested.
 
+### Intervals from the bootstrap (exercise 8)
+
+`bootstrap_interval` was written by the repository's author on 2026-12-29. These are 95% intervals on the validation part, each from 1,000 resamples. For the three models with five seeds every figure is the mean over the seeds, the ends of the intervals included.
+
+| Model | Validation average precision | 95% interval | Ahead of the trees by | 95% interval of that difference | Runs whose interval lies wholly above zero |
+|---|---|---|---|---|---|
+| Network, by the engine | 0.859 | 0.791 to 0.918 | 0.033 | 0.002 to 0.069 | 4 of 5 |
+| Network, by PyTorch | 0.857 | 0.789 to 0.917 | 0.031 | −0.001 to 0.068 | 2 of 5 |
+| Linear layer | 0.856 | 0.789 to 0.916 | 0.030 | −0.003 to 0.068 | 0 of 5 |
+| Gradient-boosted trees | 0.826 | 0.753 to 0.892 | | | |
+
+- **One score is known to about 0.065 either way.** Every interval is between 0.12 and 0.14 wide. The third decimal that this record quotes everywhere says how these rows were ranked, and nothing about other rows.
+- **The gap to the trees is at the edge of what these rows can show.** Over the fifteen runs the lower end of the difference's interval runs from −0.007 to +0.007: above zero in six runs and below it in nine. The data lean towards the trees being behind by about 0.03 and cannot rule out that there is no gap. That is the answer to the question the Ranking section left open, and it is not a yes.
+- **Measuring both models on the same resampled rows is what makes the question answerable at all.** Read separately, the trees' interval and a network's overlap over most of their length. The interval of the difference is about 0.07 wide, half as wide as either, because most of what moves a score from one sample to the next moves both models together.
+- **What the intervals leave out.** They resample these 47,445 rows, so they say nothing about another day. Each is for one trained model, so the spread between seeds comes on top; the tree model has no seed.
+
+How the table was made: `bootstrap_interval` was called on each run's `scores-validation.npz` the way `evaluation/report.py` calls it. One generator from seed 0 gave 1,000 resamples for the model's own average precision and then 1,000 for its difference from the trees, both models being measured on the same sample. The sixteen runs took about three minutes. No file in a run folder was written, so the `evaluation.json` files do not hold the intervals yet. The last validation pass makes the same calls with the same default seed and is expected to give the same figures; that was not checked.
+
 ### What is expected of the test part
 
 Written before the test part is scored, so that the result can be held against it.
@@ -208,6 +226,16 @@ ruff format --check         88 files already formatted
 ```
 
 The 30 tests of exercise 7 have moved from expected failures to passes, and the 18 that are left are the tests of exercise 8. Whether other jobs were using the machine during that run was not checked. The run without PyTorch, scikit-learn and SciPy was not repeated, and neither were the planted bugs or the review below, which describe the code as it was on 2026-12-27.
+
+Run once more on 2026-12-29, after exercise 8 was written and its markers were removed:
+
+```
+python -m pytest -q         755 passed in 36 seconds
+ruff check                  All checks passed!
+ruff format --check         88 files already formatted
+```
+
+The 18 tests of exercise 8 have moved to passes as well. No expected failure is left, and no test file carries an `xfail` marker any more. Again the run without PyTorch, scikit-learn and SciPy, the planted bugs and the review were not repeated.
 
 On the idle machine the whole suite took 29 and 25 seconds in two runs. Two runs made while other jobs were using the machine took 83 and 84 seconds.
 
@@ -335,12 +363,12 @@ Beyond [ADR 005](adr/005-evaluation.md):
 | Item | State |
 |---|---|
 | Exercise 7: `roc_auc` in `src/fraudnet/metrics.py` | Done on 2026-12-29. Its 15 tests (30 with their variants) run as ordinary tests. |
-| Exercise 8: `bootstrap_interval` in `src/fraudnet/evaluation/bootstrap.py` | Open. Its 17 tests (18 with their variants) are `xfail`. |
-| The one measurement on the test part | Waits for exercise 8. The plan is in ADR 005. |
-| Validation intervals, and the paired comparison with the trees | Follow exercise 8. |
+| Exercise 8: `bootstrap_interval` in `src/fraudnet/evaluation/bootstrap.py` | Done on 2026-12-29. Its 17 tests (18 with their variants) run as ordinary tests. |
+| The one measurement on the test part | Not made yet. Both exercises are written, so nothing else is in its way. It is taken when the repository's author says so. The plan is in ADR 005. |
+| Validation intervals, and the paired comparison with the trees | Measured on 2026-12-29 from the saved validation scores; see "Intervals from the bootstrap" under Results. The `evaluation.json` files get them in the last validation pass, below. |
 
 To check an exercise: `python -m pytest tests/test_exercises_7_and_8.py -v`.
 
 ## Next
 
-When exercise 8 is written too: evaluate the sixteen runs on validation once more with `--roc-auc --bootstrap 1000 --baseline runs/m4/trees`, which freezes those settings with the choices; then score each run with `--part test`, run `python -m fraudnet.evaluate ... --test` once, and record what comes out beside the expectations above.
+Both exercises are written. When the repository's author says so: evaluate the sixteen runs on validation once more with `--roc-auc --bootstrap 1000 --baseline runs/m4/trees`, which freezes those settings with the choices; then score each run with `--part test`, run `python -m fraudnet.evaluate ... --test` once, and record what comes out beside the expectations above.

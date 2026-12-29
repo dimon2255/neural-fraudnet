@@ -11,7 +11,7 @@ Two commitments from [ADR 001](docs/adr/001-build-the-network-twice.md) shape ev
 - The engine's correctness rests on tests (numerical gradients and PyTorch parity), not on inspection. Since milestone 3 that includes whole training runs: the two implementations are trained side by side and must agree.
 - Results are reported as they come out, including when the network loses to a simpler model, or when the framework turns out slower than the from-scratch code. The docs say such things plainly.
 
-Milestones: 1 engine (done), 2 real data and first training (done), 3 PyTorch model (done), 4 evaluation (built and measured on the validation part; the one measurement on the held-back test part waits for exercise 8), 5 packaging. The README has the roadmap; `docs/PROGRESS-m<N>-<slug>.md` has each milestone's state.
+Milestones: 1 engine (done), 2 real data and first training (done), 3 PyTorch model (done), 4 evaluation (built and measured on the validation part, with its two exercises written; the one measurement on the held-back test part has not been made), 5 packaging. The README has the roadmap; `docs/PROGRESS-m<N>-<slug>.md` has each milestone's state.
 
 ## Commands
 
@@ -110,7 +110,7 @@ Each milestone deliberately leaves two small functions for the repository's auth
 - Exercises are switched off by default (a flag such as `--dropout` or `--roc-auc`), so nothing else depends on them. The code around each one is written and tested separately with a stand-in; for example, the tests of the PyTorch script replace `Dropout` with `torch.nn.Dropout`. Where no library function can stand in, the stand-in is deliberately not a solution: the report's tests replace `roc_auc` and `bootstrap_interval` with functions that only show what they were called with.
 - When the author finishes one, its tests report `XPASS`: remove the marker, and update the Open items table in that milestone's progress record.
 
-The open exercises are listed under Open items in the newest `docs/PROGRESS-m<N>-*.md`. At the time of writing one is open, from milestone 4: `bootstrap_interval` in `evaluation/bootstrap.py` (exercise 8, behind `evaluate --bootstrap`). The seven earlier ones are written and their tests run as ordinary tests: `Tensor.tanh` and the momentum branch of `SGD.step` (milestone 1), `time_of_day_features` and `should_stop` (milestone 2), `Dropout.forward` in `pytorch/model.py` and `warmup_cosine` in `pytorch/schedule.py` (exercises 5 and 6, milestone 3), and `roc_auc` in `metrics.py` (exercise 7, milestone 4, behind `evaluate --roc-auc`). The script tests that were written with a stand-in for an exercise keep it after the exercise is done, so they go on testing the code around it on its own.
+The open exercises are listed under Open items in the newest `docs/PROGRESS-m<N>-*.md`. At the time of writing none is open. All eight are written and their tests run as ordinary tests: `Tensor.tanh` and the momentum branch of `SGD.step` (milestone 1), `time_of_day_features` and `should_stop` (milestone 2), `Dropout.forward` in `pytorch/model.py` and `warmup_cosine` in `pytorch/schedule.py` (exercises 5 and 6, milestone 3), and `roc_auc` in `metrics.py` and `bootstrap_interval` in `evaluation/bootstrap.py` (exercises 7 and 8, milestone 4, behind `evaluate --roc-auc` and `evaluate --bootstrap`). The script tests that were written with a stand-in for an exercise keep it after the exercise is done, so they go on testing the code around it on its own.
 
 ## Tests
 

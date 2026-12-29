@@ -16,10 +16,6 @@ from fraudnet import evaluate, score_engine, train_engine
 from fraudnet.evaluation import bootstrap_interval, load_scores
 from fraudnet.metrics import average_precision, roc_auc
 
-exercise_8 = pytest.mark.xfail(
-    raises=NotImplementedError, reason="Exercise 8: bootstrap_interval is not written yet"
-)
-
 
 def scored_run(csv_file, tmp_path):
     """A small trained run with its validation part scored."""
@@ -201,7 +197,6 @@ def interval_of_the_mean(values, rounds=1000, seed=0, level=0.95):
     )
 
 
-@exercise_8
 def test_the_interval_is_two_floats_the_lower_one_first():
     interval = interval_of_the_mean(normal_values(300))
 
@@ -211,7 +206,6 @@ def test_the_interval_is_two_floats_the_lower_one_first():
     assert low < high
 
 
-@exercise_8
 def test_a_measurement_that_never_moves_has_an_interval_of_no_width():
     interval = bootstrap_interval(
         lambda chosen: 0.25, 500, rounds=200, rng=np.random.default_rng(0)
@@ -220,7 +214,6 @@ def test_a_measurement_that_never_moves_has_an_interval_of_no_width():
     assert interval == (0.25, 0.25)
 
 
-@exercise_8
 def test_the_statistic_is_called_once_for_every_round():
     statistic = Recorder(normal_values(300))
 
@@ -229,7 +222,6 @@ def test_the_statistic_is_called_once_for_every_round():
     assert len(statistic.samples) == 137
 
 
-@exercise_8
 def test_every_sample_has_as_many_row_numbers_as_there_are_rows():
     statistic = Recorder(normal_values(300))
 
@@ -241,7 +233,6 @@ def test_every_sample_has_as_many_row_numbers_as_there_are_rows():
         assert sample.min() >= 0 and sample.max() <= 299
 
 
-@exercise_8
 def test_rows_are_drawn_with_replacement():
     """Some rows come up more than once and others not at all: about 63% are in a sample."""
     statistic = Recorder(normal_values(2000))
@@ -253,7 +244,6 @@ def test_rows_are_drawn_with_replacement():
     assert np.mean(share_present) == pytest.approx(1 - np.exp(-1), abs=0.01)
 
 
-@exercise_8
 def test_every_row_can_be_drawn_and_every_round_draws_afresh():
     statistic = Recorder(normal_values(50))
 
@@ -263,7 +253,6 @@ def test_every_row_can_be_drawn_and_every_round_draws_afresh():
     assert len({sample.tobytes() for sample in statistic.samples}) == 400
 
 
-@exercise_8
 def test_the_ends_are_quantiles_of_the_collected_results():
     statistic = Recorder(normal_values(300))
 
@@ -273,7 +262,6 @@ def test_the_ends_are_quantiles_of_the_collected_results():
     assert (low, high) == pytest.approx(tuple(np.quantile(statistic.results, [0.025, 0.975])))
 
 
-@exercise_8
 @pytest.mark.parametrize("level, quantiles", [(0.5, (0.25, 0.75)), (0.9, (0.05, 0.95))])
 def test_the_level_says_how_much_of_the_middle_is_kept(level, quantiles):
     statistic = Recorder(normal_values(300))
@@ -285,7 +273,6 @@ def test_the_level_says_how_much_of_the_middle_is_kept(level, quantiles):
     assert interval == pytest.approx(tuple(np.quantile(statistic.results, quantiles)))
 
 
-@exercise_8
 def test_a_higher_level_gives_a_wider_interval():
     values = normal_values(300)
 
@@ -296,7 +283,6 @@ def test_a_higher_level_gives_a_wider_interval():
     assert nearly_all[0] < most[0] < half[0] < half[1] < most[1] < nearly_all[1]
 
 
-@exercise_8
 def test_one_round_gives_that_rounds_result_twice():
     statistic = Recorder(normal_values(300))
 
@@ -305,7 +291,6 @@ def test_one_round_gives_that_rounds_result_twice():
     assert low == high == pytest.approx(statistic.results[0])
 
 
-@exercise_8
 def test_the_given_generator_decides_the_samples():
     values = normal_values(300)
 
@@ -313,7 +298,6 @@ def test_the_given_generator_decides_the_samples():
     assert interval_of_the_mean(values, seed=1) != interval_of_the_mean(values, seed=2)
 
 
-@exercise_8
 def test_nothing_is_drawn_from_numpys_global_generator():
     values = normal_values(300)
 
@@ -325,7 +309,6 @@ def test_nothing_is_drawn_from_numpys_global_generator():
     assert first == second
 
 
-@exercise_8
 def test_the_interval_of_a_mean_is_the_one_statistics_predicts():
     """For a mean of many rows: the mean, plus and minus 1.96 standard errors."""
     values = normal_values(400, seed=3)
@@ -337,7 +320,6 @@ def test_the_interval_of_a_mean_is_the_one_statistics_predicts():
     assert high == pytest.approx(values.mean() + 1.96 * standard_error, abs=0.15 * standard_error)
 
 
-@exercise_8
 def test_a_hundred_times_the_rows_gives_about_a_tenth_of_the_width():
     few = interval_of_the_mean(normal_values(100, seed=4))
     many = interval_of_the_mean(normal_values(10_000, seed=4))
@@ -346,7 +328,6 @@ def test_a_hundred_times_the_rows_gives_about_a_tenth_of_the_width():
     assert 7 < ratio < 14
 
 
-@exercise_8
 def test_one_sample_can_index_two_arrays_so_two_models_are_compared_on_the_same_rows():
     """Each row's second value is its first plus one, so the difference of the means is always 1.
 
@@ -365,7 +346,6 @@ def test_one_sample_can_index_two_arrays_so_two_models_are_compared_on_the_same_
     assert low == pytest.approx(1.0, abs=1e-12) and high == pytest.approx(1.0, abs=1e-12)
 
 
-@exercise_8
 def test_an_interval_around_an_average_precision():
     labels, scores = ranking(seed=7, rows=3000, fraud_rate=0.05)
     measured = average_precision(labels, scores)
@@ -381,7 +361,6 @@ def test_an_interval_around_an_average_precision():
     assert high - low < 0.3
 
 
-@exercise_8
 def test_the_evaluation_script_reports_the_interval(csv_file, tmp_path):
     run_dir = scored_run(csv_file, tmp_path)
 

@@ -53,4 +53,16 @@ def bootstrap_interval(
     the docstring above says what `lower` and `upper` are for a given `level`.
     The tests in tests/test_exercises_7_and_8.py tell you when it is right.
     """
-    raise NotImplementedError("Exercise 8: implement bootstrap_interval")
+
+    results = []
+
+    lower = (1 - level) / 2
+    upper = 1 - ((1 - level) / 2)
+
+    for _i in range(rounds):
+        draw = rng.integers(0, rows, size=rows)
+        results.append(statistic(draw))
+
+    quants = np.quantile(results, [lower, upper])
+
+    return tuple(map(float, quants))
