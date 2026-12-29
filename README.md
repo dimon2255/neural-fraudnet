@@ -2,7 +2,7 @@
 
 Card fraud detection with a neural network built twice: once from scratch in NumPy, to show how training works underneath a framework, and once in PyTorch, to train it properly on real data.
 
-> **Status: work in progress.** Milestones 1 to 3 are done: the from-scratch engine is built and tested, it trains on real card transactions, and a PyTorch implementation of the same network follows it through a whole training run, weight for weight. Milestone 4, the evaluation, is built and has been run on the validation set: a tree baseline, calibration, and decisions priced in money. **Every result below is a validation result. The held-out test set has not been scored.** It is opened once, at the end of milestone 4, under a plan that is already written down.
+> **Status: work in progress.** Milestones 1 to 4 are done: the from-scratch engine is built and tested, it trains on real card transactions, a PyTorch implementation of the same network follows it through a whole training run, weight for weight, and the models have been evaluated against a tree baseline, with calibration and decisions priced in money. **The held-out test set was scored once, on 2026-12-29, under a plan written down beforehand.** Its figures are in the section "On the test set"; every other result below is a validation result. Milestone 5, packaging, is still to come.
 
 ## Why build it twice
 
@@ -78,7 +78,28 @@ There were 96 frauds, and flagging nothing costs 12,396. The costs rest on two a
 - **Once the cut is chosen by cost instead of fixed at 0.5, the three kinds of model cost nearly the same**, a little under half of what fraud costs unchecked.
 - **That figure is set by a few frauds no model sees.** Half the fraud money is in 16 of the 96 frauds, and those are ranked far down by every model. The trees are the cheapest because they catch one more of them.
 
-Out of the box the tree library did not work on this data at all: with its default settings it scored 0.45. One regularisation setting fixes that. The search that found it, the full tables and what is expected of the test set are in the [milestone 4 progress record](docs/PROGRESS-m4-evaluation.md).
+Out of the box the tree library did not work on this data at all: with its default settings it scored 0.45. One regularisation setting fixes that. The search that found it and the full tables are in the [milestone 4 progress record](docs/PROGRESS-m4-evaluation.md).
+
+### On the test set
+
+Every choice above was made by looking at the validation set, so validation figures flatter the models. The last twelve hours of the file were kept out of every choice and scored once, on 2026-12-29, after the calibration, the cut and the costs of each model had been frozen. What was expected of it had been written down before.
+
+| Model | Test average precision | 95% interval | Validation, for comparison | Cost at the cut frozen on validation | Cost by the expected-cost rule |
+|---|---|---|---|---|---|
+| Network, by the engine | 0.801 | 0.729 to 0.864 | 0.859 | 6,170 | 4,695 |
+| Network, by PyTorch | 0.798 | 0.725 to 0.862 | 0.857 | 6,233 | 4,890 |
+| Linear layer only | 0.800 | 0.727 to 0.865 | 0.856 | 6,611 | 4,775 |
+| Gradient-boosted trees | 0.732 | 0.647 to 0.809 | 0.826 | 4,877 | 5,205 |
+
+There were 115 frauds in 92,576 rows, and flagging nothing costs 18,713 under the same two assumed prices. The intervals come from resampling the test rows 1,000 times.
+
+- **The network still does not beat a single linear layer.** Both score 0.80 on rows that no choice was made on.
+- **The trees are behind**, by 0.07, and the interval of that difference lies above zero for all fifteen other models. On validation the same comparison was too close to call.
+- **Every model scores lower than on validation**, and lower than the fall in the fraud rate alone predicted, though not by more than the intervals allow.
+- **One expectation was wrong.** The corrected probabilities were expected to count too many frauds on the test set. They count slightly too few.
+- **A rule that weighs each payment's amount did better than one fixed cut.** It was cheaper in 13 of the 15 network and linear runs and far steadier from seed to seed.
+
+The plan, the expectations and the full result are in the [milestone 4 progress record](docs/PROGRESS-m4-evaluation.md).
 
 ## Quick start
 
@@ -173,7 +194,7 @@ Where to read:
 | 1 | From-scratch engine with gradient checks and PyTorch parity tests | Done |
 | 2 | Train the from-scratch network on real transaction data | Done |
 | 3 | PyTorch model: parity with the engine, then proper training | Done |
-| 4 | Evaluation: tree baseline, precision-recall, cost-based threshold, calibration | Built and measured on validation; the one test-set measurement is still to come |
+| 4 | Evaluation: tree baseline, precision-recall, cost-based threshold, calibration | Done; the test set was scored once, on 2026-12-29 |
 | 5 | Packaging: continuous integration, a scoring API, a model card | Planned |
 
 Design decisions are recorded in [`docs/adr/`](docs/adr/).

@@ -4,7 +4,14 @@ Decisions are in [ADR 005](adr/005-evaluation.md), which also holds the plan for
 
 ## Status
 
-**Built and measured on the validation part, 2026-12-27. The test part has not been scored.** It is opened once, as the last step of this milestone, after exercises 7 and 8 are written. Both were written on 2026-12-29, so that step is what is left, and it is taken when the repository's author says so. Until then every figure in this record is a validation figure.
+**Done. Built and measured on the validation part on 2026-12-27; the test part was scored and measured once, on 2026-12-29.** Exercises 7 and 8 were written that day, the last validation pass froze the choices, and the repository's author then gave the word for the one measurement. Its figures are under "The one measurement on the test part" and nowhere else: every other figure in this record is a validation figure. The test part is not to be scored again.
+
+What the test part shows, in short:
+
+- **The network does not beat a single linear layer on rows that no choice was made on.** Average precision is 0.80 for both, against 0.86 on validation. Part of that drop is the lower fraud rate of the test part; the figures are 0.04 below what the rate alone predicted, which is inside their intervals.
+- **The trees are behind, and here the interval says so.** They score 0.73, and the interval of their difference from each of the other fifteen models lies wholly above zero. On validation the same comparison was at the edge.
+- **The correction of the probabilities carried over; the expectation about it did not.** It lowers every model's loss on the test part. The corrected probabilities were expected to count too many frauds and count slightly too few.
+- **The expected-cost rule did better than the single cut frozen on validation**, in 13 of the 15 network and linear runs, and its cost was far steadier across seeds. With it every model brings the cost of fraud to a little over a quarter of what doing nothing costs, under the two assumed prices.
 
 What the validation part shows, in short:
 
@@ -24,7 +31,7 @@ What the validation part shows, in short:
 | 5 | Exercises 7 and 8 left as stubs, with their tests | Done |
 | 6 | Results on the validation part | Done |
 | 7 | Planted bugs and an independent review | Done |
-| 8 | The one measurement on the test part | Not made yet. Exercises 7 and 8 were both written on 2026-12-29, and the step is taken when the repository's author says so |
+| 8 | The one measurement on the test part | Done on 2026-12-29, after exercises 7 and 8 were written that day |
 
 ## Results
 
@@ -176,7 +183,7 @@ A random ranking scores 0.5 on the area and about 0.002 on average precision.
 - **Average precision barely sees that difference.** When a fraud moves from place 24,767 to place 2,250, as the largest one does between the network and the trees, the precision at either place is close to zero.
 - **Which measure to believe depends on the use.** A model that is used by flagging its highest-scored transactions is described by average precision, and that stays this project's main score. The area is reported beside it and decides nothing here.
 
-How the table was made: `roc_auc` was called on the labels and logits of each run's `scores-validation.npz`, which is the call that `evaluate --roc-auc` makes. No file in a run folder was written, so the `evaluation.json` files do not hold the area yet. Over the sixteen runs the largest difference from scikit-learn's `roc_auc_score` was 1.1e-16. The counts of pairs are for one network run and the tree model; the other runs were not counted that way. Whether the trees' higher area is more than the noise of 96 frauds was not tested.
+How the table was made: `roc_auc` was called on the labels and logits of each run's `scores-validation.npz`, which is the call that `evaluate --roc-auc` makes. No file in a run folder was written for this table; the `evaluation.json` files hold the area since the last validation pass, later the same day. Over the sixteen runs the largest difference from scikit-learn's `roc_auc_score` was 1.1e-16. The counts of pairs are for one network run and the tree model; the other runs were not counted that way. Whether the trees' higher area is more than the noise of 96 frauds was not tested.
 
 ### Intervals from the bootstrap (exercise 8)
 
@@ -194,7 +201,7 @@ How the table was made: `roc_auc` was called on the labels and logits of each ru
 - **Measuring both models on the same resampled rows is what makes the question answerable at all.** Read separately, the trees' interval and a network's overlap over most of their length. The interval of the difference is about 0.07 wide, half as wide as either, because most of what moves a score from one sample to the next moves both models together.
 - **What the intervals leave out.** They resample these 47,445 rows, so they say nothing about another day. Each is for one trained model, so the spread between seeds comes on top; the tree model has no seed.
 
-How the table was made: `bootstrap_interval` was called on each run's `scores-validation.npz` the way `evaluation/report.py` calls it. One generator from seed 0 gave 1,000 resamples for the model's own average precision and then 1,000 for its difference from the trees, both models being measured on the same sample. The sixteen runs took about three minutes. No file in a run folder was written, so the `evaluation.json` files do not hold the intervals yet. The last validation pass makes the same calls with the same default seed and is expected to give the same figures; that was not checked.
+How the table was made: `bootstrap_interval` was called on each run's `scores-validation.npz` the way `evaluation/report.py` calls it. One generator from seed 0 gave 1,000 resamples for the model's own average precision and then 1,000 for its difference from the trees, both models being measured on the same sample. The sixteen runs took about three minutes. No file in a run folder was written for this table. The last validation pass, later the same day, makes the same calls with the same default seed and wrote the intervals to the `evaluation.json` files: they agree with the ones here to within 1e-12 in all sixteen runs.
 
 ### What is expected of the test part
 
@@ -204,6 +211,69 @@ Written before the test part is scored, so that the result can be held against i
 2. **The network and the linear layer will again be within noise of each other.** No expectation is stated for the trees.
 3. **The corrected probabilities will count too many frauds.** The correction was fitted where fraud was 1.6 times as common. If the scores spread as they do in validation, they would add up to about 187 on the test part's rows, where there are 115 frauds.
 4. **The cut chosen on validation will not be the cheapest cut on the test part**, and which of the two decision rules is cheaper will again be decided by one or two large frauds.
+
+### The one measurement on the test part
+
+Made on 2026-12-29, on the word of the repository's author, in the order [ADR 005](adr/005-evaluation.md) lays down. These are the only test figures in this record. No model, setting or cut was changed after they were seen.
+
+What was done, in order:
+
+1. **The last validation pass.** The sixteen runs were evaluated once more with `--roc-auc --bootstrap 1000 --baseline runs/m4/trees`. In every run the two calibration numbers, the cut and the two costs came out exactly as they were, and every earlier validation figure with them. The pass added the area under the ROC curve and the intervals.
+2. **The scoring.** Each run was scored with `--part test`, one at a time. The log beside the dataset file holds sixteen entries, one for each model and none twice.
+3. **The measurement.** `python -m fraudnet.evaluate ... --test` was run once. It took the choices and the settings from each run's `evaluation.json` and wrote `evaluation-test.json`.
+
+The test part has 92,576 rows and 115 frauds, a rate of 0.124%. The frauds add up to 16,413.23, so flagging nothing costs 18,713.23 under the assumed fee.
+
+**Ranking.**
+
+| Model | Test average precision | Lowest to highest seed | 95% interval | Validation, for comparison | Ahead of the trees by | 95% interval of that difference | Test area under the ROC curve |
+|---|---|---|---|---|---|---|---|
+| Network, by the engine | 0.801 | 0.800 to 0.805 | 0.729 to 0.864 | 0.859 | 0.069 | 0.032 to 0.117 | 0.975 |
+| Network, by PyTorch | 0.798 | 0.795 to 0.800 | 0.725 to 0.862 | 0.857 | 0.066 | 0.028 to 0.113 | 0.973 |
+| Linear layer | 0.800 | 0.794 to 0.802 | 0.727 to 0.865 | 0.856 | 0.068 | 0.035 to 0.114 | 0.976 |
+| Gradient-boosted trees | 0.732 | One model | 0.647 to 0.809 | 0.826 | | | 0.973 |
+
+The intervals are from 1,000 resamples with seed 0. For the three models with seeds the figures are means over the seeds, the ends of the intervals included. A random ranking scores about 0.001 on average precision here.
+
+**Decisions and their cost**, under the two assumed prices. Each cell gives frauds caught of the 115, false alarms, and the cost with its lowest and highest seed.
+
+| Model | Flag at a probability of 0.5 | The cut frozen on validation | The expected-cost rule |
+|---|---|---|---|
+| Network, by the engine | 78 caught, 0 alarms, 6,224 (5,316 to 7,085) | 79 caught, 2 alarms, 6,170 (4,681 to 7,548) | 85 caught, 22 alarms, 4,695 (4,208 to 4,872) |
+| Network, by PyTorch | 76 caught, 0 alarms, 6,681 (5,000 to 8,998) | 78 caught, 1 alarm, 6,233 (4,743 to 8,973) | 85 caught, 26 alarms, 4,890 (4,772 to 4,962) |
+| Linear layer | 35 caught, 0 alarms, 15,217 (12,766 to 18,231) | 78 caught, 0 alarms, 6,611 (6,492 to 7,086) | 83 caught, 6 alarms, 4,775 (4,751 to 4,831) |
+| Gradient-boosted trees | 80 caught, 14 alarms, 6,750 | 89 caught, 34 alarms, 4,877 | 82 caught, 24 alarms, 5,205 |
+| Flagging nothing | 0 caught, 0 alarms, 18,713 | | |
+
+The counts are means over the seeds, rounded to whole frauds and alarms.
+
+**Calibration**, before and after the correction frozen on validation. There were 115 frauds.
+
+| Model | Frauds its probabilities add up to, as scored | After the correction | Loss as scored | Loss after the correction |
+|---|---|---|---|---|
+| Network, by the engine | 161 | 95.7 | 0.00318 | 0.00254 |
+| Network, by PyTorch | 178 | 97.7 | 0.00332 | 0.00261 |
+| Linear layer | 3,024 | 95.9 | 0.03459 | 0.00287 |
+| Gradient-boosted trees | 101 | 117.8 | 0.00362 | 0.00304 |
+
+**The four expectations, held against the result.**
+
+1. **Lower average precision for every model: it is lower, and by more than the fraud rate alone predicted.** The networks and the linear layer score 0.80 where 0.84 was expected, and the trees 0.73 where 0.79 was expected. Each expected figure lies inside its model's 95% interval, so this measurement does not show that something besides the rate changed between the two half-days, and it does not show that nothing did. All sixteen models fall short in the same direction, but they were measured on the same rows, which makes that one piece of evidence and not sixteen.
+2. **The network and the linear layer within noise of each other: yes.** They score 0.801, 0.798 and 0.800. For the trees no expectation was stated. They are behind by 0.066 to 0.069, and the interval of that difference lies wholly above zero in all fifteen runs, with lower ends from 0.025 to 0.037. On validation the same comparison sat at the edge. On the test part the trees rank worse than the other models by more than a resampling of these rows explains.
+3. **Corrected probabilities that count too many frauds, about 187: wrong.** They add up to between 94 and 102 for the networks and the linear layer, which is too few and not too many, and to 118 for the trees. The expectation assumed that the scores would spread over the test rows as they do over the validation rows. They do not. The engine's network gives the 92,576 test rows probabilities that add up to 161 as scored, where the 47,445 validation rows got 126: about two thirds as much per row. The correction itself carried over: it lowers the loss of every model on the test part.
+4. **A frozen cut that is not the cheapest cut on the test part: true for fifteen models of sixteen.** For the tree model the cut frozen on validation is also the cheapest one on the test part. For the others it costs between 10 and 3,960 more than the cheapest cut would have, about 1,400 on average for the networks and 1,900 for the linear layer. On the second half of the expectation: the expected-cost rule was cheaper than the frozen cut in 13 of the 15 network and linear runs, and dearer for the trees. Its cost is steady across seeds, from 4,208 to 4,962, where the frozen cut's runs from 4,681 to 8,973 for a difference of a few frauds caught. That swing is what a few large frauds near the cut would produce. Which frauds they were was not looked up.
+
+For the fourth point the cheapest cut on the test part was computed from the saved test scores, outside `evaluate --test`. It was written to no file and nothing was chosen with it. Reading saved scores is not a scoring, so the log has no entry for it.
+
+**What the measurement adds to the validation results.**
+
+- **The main finding holds where no choice was made.** A network of two hidden layers and a single linear layer rank the frauds equally well on this data.
+- **Validation flattered the models, as it was bound to.** Average precision is about 0.06 lower on the test part for the networks and the linear layer and 0.09 lower for the trees. The lower fraud rate accounts for 0.02 to 0.04 of that by the estimate written down beforehand.
+- **The two measures of ranking do not disagree on the test part.** On validation the trees had the highest area under the ROC curve and the lowest average precision. Here the four areas lie within 0.003 of each other and the trees are not ahead.
+- **Cutting at 0.5 is where an uncorrected model is punished.** The linear layer catches 35 of the 115 frauds there and costs four fifths of doing nothing. With a cut or a rule made from costs it costs about the same as the network.
+- **Under the assumed prices, the expected-cost rule costs a little over a quarter of doing nothing with every model**, between 4,695 and 5,205 of 18,713. On validation the rule and the single cut were level, at a little under half.
+
+**What happens now.** As ADR 005 says: no model, setting or cut is changed in response to these figures, and the test part is not scored again. Anything measured on it later would be a further opening, which the log would count and the record that reports it would have to say.
 
 ## Evidence
 
@@ -236,6 +306,40 @@ ruff format --check         88 files already formatted
 ```
 
 The 18 tests of exercise 8 have moved to passes as well. No expected failure is left, and no test file carries an `xfail` marker any more. Again the run without PyTorch, scikit-learn and SciPy, the planted bugs and the review were not repeated.
+
+The last validation pass, the scoring of the test part and the test measurement were run on 2026-12-29, from the repository root, at commit `be574e6` with nothing uncommitted:
+
+```
+python -m fraudnet.evaluate runs/m4/trees runs/m4/engine-seed0 ... runs/m4/linear-seed4 \
+       --roc-auc --bootstrap 1000 --baseline runs/m4/trees               174 seconds
+python -m fraudnet.score_trees  --run-dir runs/m4/trees --part test
+python -m fraudnet.score_engine --run-dir runs/m4/engine-seedS --part test       S = 0 to 4; the same for linear-seedS
+python -m fraudnet.score_torch  --run-dir runs/m4/torch-seedS --part test        33 seconds for the sixteen
+python -m fraudnet.evaluate runs/m4/trees runs/m4/engine-seed0 ... runs/m4/linear-seed4 --test      416 seconds
+```
+
+Checked before the scoring: there was no log beside the dataset file and no test scores anywhere under `runs/`, and in each of the sixteen run folders the model file, the validation scores and `evaluation.json` named the same model. Checked after the last validation pass and before the scoring: each run's choices were identical to the ones written on 2026-12-27.
+
+After the scoring, `data/creditcard.csv.test-openings.jsonl` holds sixteen entries, written between 18:44:09 and 18:44:48 UTC, all for the dataset file whose SHA-256 begins `76274b691b16`. `/data/` and `/runs/` are not in git, so this table is the copy of the log that travels with the repository. A model is named by the first twelve characters of the SHA-256 of its file.
+
+| Entry | Run | Kind | Model |
+|---|---|---|---|
+| 1 | `runs/m4/trees` | trees | `a3c66eb1e244` |
+| 2 | `runs/m4/engine-seed0` | engine | `3bc8b227d0d3` |
+| 3 | `runs/m4/engine-seed1` | engine | `73e1b95fba62` |
+| 4 | `runs/m4/engine-seed2` | engine | `603c39b58d0b` |
+| 5 | `runs/m4/engine-seed3` | engine | `40c98fc0bb91` |
+| 6 | `runs/m4/engine-seed4` | engine | `5d86ed3b1ae8` |
+| 7 | `runs/m4/torch-seed0` | pytorch | `4c88c34bb80e` |
+| 8 | `runs/m4/torch-seed1` | pytorch | `1e17bb20d4b8` |
+| 9 | `runs/m4/torch-seed2` | pytorch | `e448e1fae010` |
+| 10 | `runs/m4/torch-seed3` | pytorch | `ce2cf1fa7304` |
+| 11 | `runs/m4/torch-seed4` | pytorch | `627d62abb4ec` |
+| 12 | `runs/m4/linear-seed0` | engine | `7db4074d5f26` |
+| 13 | `runs/m4/linear-seed1` | engine | `1d3bbbd87b57` |
+| 14 | `runs/m4/linear-seed2` | engine | `27bc7106bc05` |
+| 15 | `runs/m4/linear-seed3` | engine | `d5efd963fcb5` |
+| 16 | `runs/m4/linear-seed4` | engine | `bd62762fc098` |
 
 On the idle machine the whole suite took 29 and 25 seconds in two runs. Two runs made while other jobs were using the machine took 83 and 84 seconds.
 
@@ -364,11 +468,11 @@ Beyond [ADR 005](adr/005-evaluation.md):
 |---|---|
 | Exercise 7: `roc_auc` in `src/fraudnet/metrics.py` | Done on 2026-12-29. Its 15 tests (30 with their variants) run as ordinary tests. |
 | Exercise 8: `bootstrap_interval` in `src/fraudnet/evaluation/bootstrap.py` | Done on 2026-12-29. Its 17 tests (18 with their variants) run as ordinary tests. |
-| The one measurement on the test part | Not made yet. Both exercises are written, so nothing else is in its way. It is taken when the repository's author says so. The plan is in ADR 005. |
-| Validation intervals, and the paired comparison with the trees | Measured on 2026-12-29 from the saved validation scores; see "Intervals from the bootstrap" under Results. The `evaluation.json` files get them in the last validation pass, below. |
+| The one measurement on the test part | Done on 2026-12-29, on the author's word and by the plan in ADR 005. See "The one measurement on the test part" under Results. |
+| Validation intervals, and the paired comparison with the trees | Done on 2026-12-29. See "Intervals from the bootstrap" under Results; the last validation pass wrote the same figures to the `evaluation.json` files. |
 
 To check an exercise: `python -m pytest tests/test_exercises_7_and_8.py -v`.
 
 ## Next
 
-Both exercises are written. When the repository's author says so: evaluate the sixteen runs on validation once more with `--roc-auc --bootstrap 1000 --baseline runs/m4/trees`, which freezes those settings with the choices; then score each run with `--part test`, run `python -m fraudnet.evaluate ... --test` once, and record what comes out beside the expectations above.
+Nothing is left in this milestone. The test part has been opened and is not scored again, and no model, setting or cut is changed in response to its figures. Milestone 5 is packaging: continuous integration, a scoring API and a model card.
