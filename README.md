@@ -2,7 +2,7 @@
 
 Card fraud detection with a neural network built twice: once from scratch in NumPy, to show how training works underneath a framework, and once in PyTorch, to train it properly on real data.
 
-> **Status: work in progress.** Milestones 1 to 4 are done: the from-scratch engine is built and tested, it trains on real card transactions, a PyTorch implementation of the same network follows it through a whole training run, weight for weight, and the models have been evaluated against a tree baseline, with calibration and decisions priced in money. **The held-out test set was scored once, on 2026-12-29, under a plan written down beforehand.** Its figures are in the section "On the test set"; every other result below is a validation result. Milestone 5, packaging, is still to come.
+> **Status: work in progress.** Milestones 1 to 4 are done: the from-scratch engine is built and tested, it trains on real card transactions, a PyTorch implementation of the same network follows it through a whole training run, weight for weight, and the models have been evaluated against a tree baseline, with calibration and decisions priced in money. **The held-out test set was scored once, on 2026-12-29, under a plan written down beforehand.** Its figures are in the section "On the test set"; every other result below is a validation result. Milestone 5, packaging, is built: the from-scratch network answers over HTTP, and a [model card](MODEL_CARD.md) says what it is and is not fit for. Its two exercises are still to be written. Milestone 6, added on 2026-12-30, is the last pass before the repository is made public: a cleanup, a check of the whole from a fresh copy, and the publication itself. It has not started.
 
 ## Why build it twice
 
@@ -101,6 +101,46 @@ There were 115 frauds in 92,576 rows, and flagging nothing costs 18,713 under th
 
 The plan, the expectations and the full result are in the [milestone 4 progress record](docs/PROGRESS-m4-evaluation.md).
 
+## Fourth result: the model answers a request
+
+Milestone 5 puts the from-scratch network behind a small HTTP service. A caller sends raw values, the 28 components and the amount, and gets back the score, the corrected probability, and what each of the two decision rules would do:
+
+```python
+import json, urllib.request
+
+body = {"transactions": [{"components": [0.0] * 28, "amount": 120.5}]}
+request = urllib.request.Request(
+    "http://127.0.0.1:8000/score",
+    data=json.dumps(body).encode(),
+    headers={"content-type": "application/json"},
+)
+print(urllib.request.urlopen(request).read().decode())
+```
+
+```json
+{
+  "model_sha256": "3bc8b227d0d3767f86807f3e374cbfc74c023fa99166cfd17642a16b3a5404f3",
+  "results": [
+    {
+      "logit": -7.2843345982181535,
+      "probability": 0.00016299523936662635,
+      "flagged": {"cheapest_cut": false, "expected_cost_rule": false}
+    }
+  ]
+}
+```
+
+That is the answer of the engine's network of seed 0 to a made-up transaction whose components are all at zero.
+
+- **Serving runs the training code, not a copy of it.** A request goes through the same feature code, the scaler saved with the model, the same network, and the calibration and decision rules that the evaluation measured. The usual way a served model goes wrong is by computing its inputs a little differently from training, and nothing fails when that happens.
+- **That is held by a test, and was checked on the real run.** Sent through the service in 48 requests, the 47,445 validation transactions came back with scores that differ from the evaluation's own file by at most 1.8e-15, and with the decisions the evaluation had counted: 81 frauds caught and 16 false alarms by the single cut, 80 and 21 by the expected-cost rule.
+- **Both decisions are given, and neither is the default.** Choosing one now would be choosing with the test figures in view.
+- **What the model was never meant to see is turned away at the door**: a transaction without exactly 28 components, a negative amount, not-a-number, a misspelt field, more than 1,000 transactions at once.
+- **A transaction gets the same answer alone as among a thousand others.** The independent review found one that did not: the validation row whose score is the cut itself came out one unit lower in the sixteenth digit when sent alone, and was let through. The cut now allows for rounding.
+- **It is a demonstration, not a service.** The 28 components come from a transformation only the dataset's publishers have, so no real payment can be scored. There is no login, and it listens on the local machine only.
+
+The [model card](MODEL_CARD.md) gives the model's figures, each with the part it was measured on, and its limits. The decisions are in [ADR 006](docs/adr/006-scoring-api.md) and the evidence in the [milestone 5 progress record](docs/PROGRESS-m5-packaging.md).
+
 ## Quick start
 
 ```bash
@@ -110,12 +150,13 @@ pip install -e ".[dev]"
 pytest
 ```
 
-The engine, the data code, the evaluation and their tests need only NumPy. Everything that touches PyTorch or scikit-learn is skipped without it. Install the PyTorch build that matches your machine from [pytorch.org](https://pytorch.org/get-started/locally/), for example:
+The engine, the data code, the evaluation, the scoring core of the service and their tests need only NumPy. Everything that touches PyTorch, scikit-learn or FastAPI is skipped without it. Install the PyTorch build that matches your machine from [pytorch.org](https://pytorch.org/get-started/locally/), for example:
 
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cu126   # NVIDIA GPU, CUDA 12.6
 pip install torch --index-url https://download.pytorch.org/whl/cpu     # no GPU
 pip install -e ".[trees]"                                              # scikit-learn, for the tree baseline
+pip install -e ".[api]"                                                # FastAPI and uvicorn, for the scoring service; needs Python 3.11 or newer
 ```
 
 To train on the real data:
@@ -142,6 +183,14 @@ python -m fraudnet.evaluate runs/engine runs/torch runs/trees --baseline runs/tr
 ```
 
 A scoring script writes a model's score for every validation transaction to its run folder. `evaluate` reads those files, prints a report for each run, and writes the measurements to `evaluation.json` together with the two choices it made on the validation set: the calibration and the cheapest cut. Scoring the test set (`--part test`) is refused until those choices exist, and every scoring of it is recorded in a log beside the dataset file. Once a model's test set has been scored, the choices made for that model can no longer be made again. The commands are meant to be run from the repository root: the log is found through the dataset path given at training.
+
+To serve what was trained and evaluated:
+
+```bash
+python -m fraudnet.serve                # serves runs/engine on http://127.0.0.1:8000
+```
+
+The service needs a run of `train_engine` that has been scored and evaluated, because it answers with the calibration and the cut that `evaluate` chose. Open http://127.0.0.1:8000/docs in a browser for a description of every address and a form to try them. `--explain` and `--drift` switch on the two features that are left as exercises 9 and 10.
 
 ## The engine in a few lines
 
@@ -186,6 +235,10 @@ Where to read:
 | [`src/fraudnet/evaluation/cost.py`](src/fraudnet/evaluation/cost.py) | Pricing a decision, and two ways of choosing where to cut |
 | [`src/fraudnet/train_trees.py`](src/fraudnet/train_trees.py) | Gradient-boosted trees, and why the defaults fail on rare fraud |
 | [`src/fraudnet/scoring.py`](src/fraudnet/scoring.py) | How a test set is kept honest: choices first, then one recorded use |
+| [`src/fraudnet/serving.py`](src/fraudnet/serving.py) | Scoring one raw transaction with the code the model was trained and measured with |
+| [`src/fraudnet/serve.py`](src/fraudnet/serve.py) | A web layer that only checks what comes in and shapes what goes out |
+| [`src/fraudnet/explain.py`](src/fraudnet/explain.py) | Asking a network which inputs moved a score (exercise 9) |
+| [`src/fraudnet/monitoring.py`](src/fraudnet/monitoring.py) | Noticing that the data has moved since the model was measured (exercise 10) |
 
 ## Roadmap
 
@@ -195,7 +248,10 @@ Where to read:
 | 2 | Train the from-scratch network on real transaction data | Done |
 | 3 | PyTorch model: parity with the engine, then proper training | Done |
 | 4 | Evaluation: tree baseline, precision-recall, cost-based threshold, calibration | Done; the test set was scored once, on 2026-12-29 |
-| 5 | Packaging: continuous integration, a scoring API, a model card | Planned |
+| 5 | Packaging: continuous integration, a scoring API, a model card | Built on 2026-12-29; exercises 9 and 10 are still to be written |
+| 6 | Release: a final cleanup, a validation of the whole from a fresh clone, and making the repository public | Planned on 2026-12-30; not started |
+
+What milestone 6 is proposed to hold is listed under "Next" in the [milestone 5 progress record](docs/PROGRESS-m5-packaging.md).
 
 Design decisions are recorded in [`docs/adr/`](docs/adr/).
 
