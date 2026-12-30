@@ -6,7 +6,7 @@ Decisions are in [ADR 006](adr/006-scoring-api.md). The flow is drawn in [`diagr
 
 **Built on 2026-12-29. Two exercises are open, and the decisions await the author's confirmation.** The from-scratch network can now be asked about one transaction over HTTP, and the answer is the one the evaluation measured: sent through the running service, the 47,445 validation transactions of a real run came back with the scores of the evaluation's own file, to within 1.8e-15, and with the decisions it had counted. The test part was not touched: the service never reads the dataset.
 
-The work is on the branch `users/m5-packaging`. When this was written the third job added to continuous integration had not run on GitHub: its first run comes with the pull request of this branch.
+The work is on the branch `users/m5-packaging`, in pull request 4. All three jobs of continuous integration passed on its first run on GitHub, on 2026-12-30. That was the first run of the third job anywhere but the machine it was written on, and the first run of this milestone's code on Linux. The figures are under Evidence.
 
 What the milestone shows, in short:
 
@@ -25,7 +25,7 @@ What the milestone shows, in short:
 | 3 | The web layer and its checks on a request | Done |
 | 4 | Exercises 9 and 10 left as stubs, with their tests | Done |
 | 5 | The model card | Done |
-| 6 | Continuous integration for the API | Written and rehearsed locally; not yet run on GitHub |
+| 6 | Continuous integration for the API | Done: rehearsed locally, and passed on GitHub on 2026-12-30 |
 | 7 | A check against a real run, on validation rows only | Done |
 | 8 | Planted bugs and an independent review | Done |
 
@@ -112,7 +112,25 @@ job with-api                pip install -e ".[dev,api]"
   python -m pytest -q       605 passed, 19 skipped, 20 xfailed in 113 seconds
 ```
 
-The 57 tests that the second job runs and the first skips are the 56 of the web layer and the one that loads the whole service and looks for PyTorch and scikit-learn. Before the review the two jobs passed 544 and 597 tests. The times belong to the slow spell described above; the first rehearsal of the first job took 23 seconds. The workflow file was read with a YAML parser and holds three jobs of 7, 6 and 5 steps. **What the rehearsal does not show:** that the jobs pass on GitHub's runners, which are Linux. That is known only after the first push.
+The 57 tests that the second job runs and the first skips are the 56 of the web layer and the one that loads the whole service and looks for PyTorch and scikit-learn. Before the review the two jobs passed 544 and 597 tests. The times belong to the slow spell described above; the first rehearsal of the first job took 23 seconds. The workflow file was read with a YAML parser and holds three jobs of 7, 6 and 5 steps. **What the rehearsal does not show:** that the jobs pass on GitHub's runners, which are Linux. The first run there shows it.
+
+**The first run on GitHub**, on 2026-12-30, for the one commit of pull request 4 (`dff2e25`, run 52786970703). The runners were Ubuntu 26.04 with Python 3.12.16, and they installed newer versions than this machine has: NumPy 2.6.0, FastAPI 0.170.6 and the CPU build of PyTorch 2.16.0, with pydantic 2.14.4, uvicorn 0.58.0, httpx2 2.18.4 and scikit-learn 1.10.0 as here.
+
+```
+job without-pytorch         success, 28 seconds
+  ruff check                All checks passed!
+  ruff format --check       100 files already formatted
+  python -m pytest -q       542 passed, 27 skipped, 20 xfailed in 12 seconds
+
+job with-pytorch            success, 1 minute 13 seconds
+  python -m pytest -q       797 passed, 15 skipped, 20 xfailed in 22 seconds
+
+job with-api                success, 39 seconds
+  the libraries import      fastapi 0.170.6 | pydantic 2.14.4 | uvicorn 0.58.0 | httpx2 2.18.4
+  python -m pytest -q       599 passed, 25 skipped, 20 xfailed in 22 seconds
+```
+
+The first and third jobs each pass six tests fewer than their rehearsal and skip six more. The runners have no dataset, and each job's log gives that as the reason for six skips. The second job has no FastAPI, so it skips the tests of the web layer as one file, and it has no graphics processor. Nothing failed, and the 20 expected failures are the two exercises in every job.
 
 **What the passing tests establish.**
 
@@ -132,7 +150,7 @@ The 57 tests that the second job runs and the first skips are the 56 of the web 
 - **That the script starts a real server.** The tests replace `uvicorn.run`. A real start was made by hand, twice, for the check above.
 - **That a model trained with older feature code is refused.** The check at start-up compares the names of the features, not how they are computed. The comparison with the scores file does catch a change in the computation, for the code as it is when the test runs.
 - **That rounding never moves a decision of the expected-cost rule.** The single cut has an allowance for it, described under Review. The rule has none. It would take a transaction whose expected cost of passing equals its expected cost of stopping to the sixteenth digit, and none was looked for.
-- **Other versions.** The `api` extra was tried with the versions above on Python 3.12 only.
+- **Other versions.** The `api` extra was tried with the versions above on Windows, and with the versions of the first run on GitHub on Linux: two sets, both on Python 3.12.
 - **The `/docs` page off-line.** It loads its scripts from a public address, as FastAPI sets it up.
 
 ## Planted bugs
@@ -193,7 +211,7 @@ Beyond [ADR 006](adr/006-scoring-api.md):
 | Exercise 9: `occlusion_contributions` in `src/fraudnet/explain.py` | Open. Nine tests wait for it. Behind `serve --explain` |
 | Exercise 10: `population_stability_index` in `src/fraudnet/monitoring.py` | Open. Eleven tests wait for it. Behind `serve --drift` |
 | The decisions of ADR 006 | Proposed. To be confirmed or changed by the author |
-| The third CI job | Rehearsed locally. It runs on GitHub with the first push of this branch |
+| The third CI job | Done. It passed on its first run on GitHub, on 2026-12-30, with the other two |
 | Milestone 6: release | Added to the roadmap on 2026-12-30. Not started. See "Next" |
 
 To check an exercise: `python -m pytest tests/test_exercises_9_and_10.py -v`.
