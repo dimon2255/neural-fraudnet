@@ -18,6 +18,14 @@ dev = ["pytest>=8", "ruff>=0.6"]
 # and checked against 1.10.0. The floor is the first version with the warning the
 # scoring script relies on to refuse a model saved by another version.
 trees = ["scikit-learn>=1.3"]
+# The scoring API of milestone 5. Only `serve` imports FastAPI and uvicorn. httpx2 is
+# what FastAPI's test client runs on: the API's tests need it, the service does not.
+# The floors are the versions it was written and checked against (FastAPI 0.170.4,
+# uvicorn 0.58.0, httpx2 2.18.4, on Python 3.12). Older ones were not tried.
+# This extra needs Python 3.11 or newer, because those three libraries do. On Python
+# 3.10, which the rest of the project supports, installing it fails with "no matching
+# distribution"; everything but the web layer and its tests still works there.
+api = ["fastapi>=0.170", "uvicorn>=0.58", "httpx2>=2.18"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

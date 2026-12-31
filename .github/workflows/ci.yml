@@ -2,16 +2,20 @@ name: CI
 
 # Runs the lint checks and the tests on every pull request, and on every push to main.
 #
-# There are two jobs, because the project has two sets of dependencies:
+# There are three jobs, because the project has three sets of dependencies:
 #
 #   without-pytorch  installs what pyproject.toml lists and nothing else. It holds the
-#                    rule that the engine, the data code, train_engine and the whole
-#                    evaluation run with NumPy alone. The tests that need PyTorch or
-#                    scikit-learn skip themselves here.
+#                    rule that the engine, the data code, train_engine, the whole
+#                    evaluation and the scoring core of the API run with NumPy alone.
+#                    The tests that need PyTorch, scikit-learn or FastAPI skip
+#                    themselves here.
 #   with-pytorch     adds the CPU build of PyTorch and scikit-learn, so the PyTorch
 #                    side, the parity tests between the two implementations, the tree
 #                    baseline and the comparison of the evaluation code with
 #                    scikit-learn run too.
+#   with-api         adds FastAPI and nothing else, so the tests of the scoring API
+#                    run, and run without PyTorch and scikit-learn: the service
+#                    needs neither.
 #
 # No job needs the dataset: the tests build small files in its format, and the few tests
 # that read the real file skip themselves when it is absent. Tests that need a graphics
@@ -56,8 +60,8 @@ jobs:
       - name: Formatting
         run: ruff format --check
 
-      - name: Neither PyTorch nor scikit-learn may have been installed
-        run: python -c "import importlib.util, sys; sys.exit(any(importlib.util.find_spec(name) is not None for name in ('torch', 'sklearn')))"
+      - name: Neither PyTorch, nor scikit-learn, nor FastAPI may have been installed
+        run: python -c "import importlib.util, sys; sys.exit(any(importlib.util.find_spec(name) is not None for name in ('torch', 'sklearn', 'fastapi', 'pydantic', 'uvicorn')))"
 
       - name: Tests
         run: python -m pytest -q
@@ -89,6 +93,35 @@ jobs:
       # versions the tests ran against.
       - name: PyTorch and scikit-learn must import
         run: python -c "import numpy, sklearn, torch; print('numpy', numpy.__version__, '| torch', torch.__version__, '| scikit-learn', sklearn.__version__)"
+
+      - name: Tests
+        run: python -m pytest -q
+
+  with-api:
+    name: Tests of the scoring API, with FastAPI and without PyTorch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install the project with its development tools and the API's libraries
+        run: python -m pip install -e ".[dev,api]"
+
+      # The tests of the API skip themselves when FastAPI or its test client's library
+      # is not installed. If the step above had installed neither, they would all be
+      # skipped and the job would still pass. This step makes that case fail, prints
+      # the versions the tests ran against, and holds the rule that the service needs
+      # neither PyTorch nor scikit-learn.
+      - name: FastAPI must import, and neither PyTorch nor scikit-learn may have been installed
+        run: python -c "import importlib.util, sys, fastapi, httpx2, pydantic, uvicorn; print('fastapi', fastapi.__version__, '| pydantic', pydantic.__version__, '| uvicorn', uvicorn.__version__, '| httpx2', httpx2.__version__); sys.exit(any(importlib.util.find_spec(name) is not None for name in ('torch', 'sklearn')))"
 
       - name: Tests
         run: python -m pytest -q
