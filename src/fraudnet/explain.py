@@ -57,4 +57,13 @@ def occlusion_contributions(
     diagonal of a square array, in place. `x` itself must not be changed.
     The tests in tests/test_exercises_9_and_10.py tell you when it is right.
     """
-    raise NotImplementedError("Exercise 9: occlusion_contributions is not written yet")
+
+    occlusion_matrix = np.tile(x, (x.shape[-1], 1))
+
+    original_score = predict(occlusion_matrix)[0]
+
+    np.fill_diagonal(occlusion_matrix, 0)
+
+    scores = predict(occlusion_matrix)
+
+    return original_score - scores

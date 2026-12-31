@@ -22,9 +22,6 @@ from fraudnet.explain import occlusion_contributions
 from fraudnet.monitoring import ScoreMonitor, population_stability_index
 from fraudnet.serving import Scorer
 
-exercise_9 = pytest.mark.xfail(
-    raises=NotImplementedError, reason="Exercise 9: occlusion_contributions is not written yet"
-)
 exercise_10 = pytest.mark.xfail(
     raises=NotImplementedError, reason="Exercise 10: population_stability_index is not written yet"
 )
@@ -65,7 +62,6 @@ def linear(weights, bias):
     return predict
 
 
-@exercise_9
 def test_a_hand_worked_linear_layer():
     predict = linear([2.0, -1.0, 0.5], bias=0.3)
     x = np.array([1.0, 3.0, -2.0])
@@ -78,7 +74,6 @@ def test_a_hand_worked_linear_layer():
     np.testing.assert_allclose(contributions, [2.0, -3.0, -1.0], rtol=1e-12)
 
 
-@exercise_9
 def test_for_a_linear_layer_the_contributions_add_up_to_the_score_less_the_bias():
     rng = np.random.default_rng(0)
     weights, bias = rng.normal(size=29), 0.75
@@ -91,7 +86,6 @@ def test_for_a_linear_layer_the_contributions_add_up_to_the_score_less_the_bias(
     np.testing.assert_allclose(contributions.sum(), predict(x[None, :])[0] - bias, rtol=1e-9)
 
 
-@exercise_9
 def test_a_hand_worked_layer_that_is_not_linear():
     """The score is the sum of the features, or 0 when that sum is negative."""
 
@@ -110,7 +104,6 @@ def test_a_hand_worked_layer_that_is_not_linear():
     # Here the contributions do not add up to the score, as they do for a linear layer.
 
 
-@exercise_9
 def test_a_feature_at_its_training_average_contributes_nothing():
     predict = linear([2.0, -1.0, 0.5, 4.0], bias=0.3)
 
@@ -120,7 +113,6 @@ def test_a_feature_at_its_training_average_contributes_nothing():
     assert abs(contributions[0]) > 1.0 and abs(contributions[2]) > 0.5
 
 
-@exercise_9
 def test_there_is_one_contribution_per_feature():
     contributions = occlusion_contributions(linear(np.ones(7), bias=0.0), np.arange(7.0))
 
@@ -129,7 +121,6 @@ def test_there_is_one_contribution_per_feature():
     assert contributions.dtype == np.float64
 
 
-@exercise_9
 def test_the_transaction_itself_is_not_changed():
     x = np.array([1.0, 3.0, -2.0])
 
@@ -138,7 +129,6 @@ def test_the_transaction_itself_is_not_changed():
     assert x.tolist() == [1.0, 3.0, -2.0]
 
 
-@exercise_9
 def test_each_feature_is_set_to_zero_on_its_own():
     """A scoring function in which two features only matter together."""
 
@@ -152,7 +142,6 @@ def test_each_feature_is_set_to_zero_on_its_own():
     assert contributions.tolist() == [10.0, 10.0, 1.0]
 
 
-@exercise_9
 def test_a_served_linear_model_explains_itself_by_weight_times_input(csv_file, tmp_path):
     """Through the scoring core, with a trained model that has no hidden layer."""
     scorer, run_dir, components, amount = served(csv_file, tmp_path, "--hidden")
@@ -171,7 +160,6 @@ def test_a_served_linear_model_explains_itself_by_weight_times_input(csv_file, t
     )
 
 
-@exercise_9
 def test_a_served_network_points_at_the_features_the_frauds_were_planted_in(csv_file, tmp_path):
     """The small dataset's frauds differ from the rest in V1 and V2 and in nothing else."""
     scorer, _, components, amount = served(csv_file, tmp_path)

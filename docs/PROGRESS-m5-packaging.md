@@ -4,9 +4,9 @@ Decisions are in [ADR 006](adr/006-scoring-api.md). The flow is drawn in [`diagr
 
 ## Status
 
-**Built on 2026-12-29. Two exercises are open, and the decisions await the author's confirmation.** The from-scratch network can now be asked about one transaction over HTTP, and the answer is the one the evaluation measured: sent through the running service, the 47,445 validation transactions of a real run came back with the scores of the evaluation's own file, to within 1.8e-15, and with the decisions it had counted. The test part was not touched: the service never reads the dataset.
+**Built on 2026-12-29. Exercise 9 was written on 2026-12-31 and exercise 10 is open; the decisions await the author's confirmation.** The from-scratch network can now be asked about one transaction over HTTP, and the answer is the one the evaluation measured: sent through the running service, the 47,445 validation transactions of a real run came back with the scores of the evaluation's own file, to within 1.8e-15, and with the decisions it had counted. The test part was not touched: the service never reads the dataset.
 
-The work is on the branch `users/m5-packaging`, in pull request 4. All three jobs of continuous integration passed on its first run on GitHub, on 2026-12-30. That was the first run of the third job anywhere but the machine it was written on, and the first run of this milestone's code on Linux. The figures are under Evidence.
+The work was done on the branch `users/m5-packaging` and merged into `main` through pull request 4 on 2026-12-31. All three jobs of continuous integration passed on its first run on GitHub, on 2026-12-30. That was the first run of the third job anywhere but the machine it was written on, and the first run of this milestone's code on Linux. The figures are under Evidence.
 
 What the milestone shows, in short:
 
@@ -85,6 +85,30 @@ Measured once, on the machine the project is developed on. The first two rows we
 
 The network's arithmetic is a small part of an answer. Reading the request, checking it and writing the reply take the rest. No figure here says anything about many callers at once: that was not tried.
 
+### Exercise 9 on a real run
+
+`occlusion_contributions` was written by the repository's author on 2026-12-31. It was tried the same day on the validation part, 47,445 transactions of which 96 are fraud, through `Scorer.score(..., explain=True)`, which is the call the service makes. Every figure in this section is a validation figure. No test row was read and no run folder was written.
+
+**On a linear layer the answer is known, and the function gives it.** For the linear run of seed 0, every contribution on every validation row equals the weight times the scaled input to within 3.1e-15, and each row's contributions add up to its score less the bias to within 4.1e-14.
+
+**The network leans on the same few components in every seed.** For the engine's network, over the 96 frauds:
+
+| Seed | Mean contribution, the five largest | Frauds for which V14 pushed hardest |
+|---|---|---|
+| 0 | V14 0.66, V12 0.43, V4 0.24, V10 0.18, V17 0.16 | 60 |
+| 1 | V14 0.55, V12 0.43, V4 0.25, V10 0.17, V17 0.14 | 58 |
+| 2 | V14 0.69, V12 0.46, V4 0.26, V10 0.17, V17 0.16 | 60 |
+| 3 | V14 0.78, V12 0.43, V4 0.29, V10 0.17, V17 0.15 | 71 |
+| 4 | V14 0.69, V12 0.45, V4 0.23, V10 0.19, V17 0.15 | 60 |
+
+The same five lead, in the same order, in all five seeds. The linear layer of seed 0 also puts V14 first, for 52 of the 96 frauds, followed by V12, V17 and V10. The components are the publishers' mixtures of the original columns, so the names say nothing about what a payment looked like.
+
+**Hiding one input barely moves a fraud the network is sure of.** For the network of seed 0, the 81 frauds that the single cut catches score a median of 8.64 above a row of training averages, which itself scores −7.23. Their 29 contributions add up to a median of 2.38. The largest single contribution of such a fraud has a median of 0.49; 66 of the 81 have none above 1, and 77 would still be flagged with their hardest-pushing input hidden. The evidence is spread over several inputs, and with one of them hidden the others still carry the score. So a small contribution does not show that an input mattered little. This is the limit the module's docstring names, that the contributions of a network "do not add up to anything in particular", with a size put on it. For the genuine rows the sum is closer: within 0.1 of the score's distance from the row of averages for 59% of them.
+
+**Asking costs about 66 times the scoring.** 1,000 transactions through `Scorer.score` took 0.72 milliseconds without contributions and 47.7 with them (medians of seven calls, measured once, on the machine of the earlier figures). The function makes two calls of 29 rows for each transaction, one transaction at a time. All 47,445 rows took 2.3 seconds.
+
+**Not checked:** hiding two or more inputs together; any other way of explaining a score, to compare with; the PyTorch and tree runs, which the service does not serve; and whether the leading components are ones a person would call suspicious, which this dataset cannot answer.
+
 ## Evidence
 
 Run on 2026-12-29, in the project's environment (Python 3.12.1, NumPy 2.5.5, PyTorch 2.14.1, scikit-learn 1.10.0, FastAPI 0.170.4, pydantic 2.14.4, uvicorn 0.58.0, httpx2 2.18.4).
@@ -95,7 +119,7 @@ ruff check                  All checks passed!
 ruff format --check         100 files already formatted
 ```
 
-The 20 expected failures are the tests of exercises 9 and 10. Before this milestone the suite had 755 tests. The 112 new passing ones are 39 for the scoring core, 56 for the web layer, 15 for the monitor and 2 more import rules. Eight of them were added after the review. Before the review the suite stood at 859 passed and ran in 44 seconds; why the last run took three times as long was not found. No process of this work was still running, and the machine's load during the run was not measured. The suite was run once more on 2026-12-30, before the commit and with only documents changed since: 867 passed, 20 xfailed in 54 seconds, and both `ruff` commands clean.
+The 20 expected failures are the tests of exercises 9 and 10. Before this milestone the suite had 755 tests. The 112 new passing ones are 39 for the scoring core, 56 for the web layer, 15 for the monitor and 2 more import rules. Eight of them were added after the review. Before the review the suite stood at 859 passed and ran in 44 seconds; why the last run took three times as long was not found. No process of this work was still running, and the machine's load during the run was not measured. The suite was run once more on 2026-12-30, before the commit and with only documents changed since: 867 passed, 20 xfailed in 54 seconds, and both `ruff` commands clean. On 2026-12-31, with exercise 9 written and the markers off its nine tests: 876 passed, 11 xfailed in 55 seconds, and both `ruff` commands clean. The 11 are the tests of exercise 10.
 
 Two of the three CI jobs were rehearsed the same day in fresh virtual environments on this machine (Windows, Python 3.12.1), with the commands of the workflow file: once before the review, and again on the code as it stands after the review's fixes. These are the figures of the second rehearsal. The third job, with PyTorch and scikit-learn, is the project's environment above with FastAPI added.
 
@@ -208,7 +232,7 @@ Beyond [ADR 006](adr/006-scoring-api.md):
 
 | Item | State |
 |---|---|
-| Exercise 9: `occlusion_contributions` in `src/fraudnet/explain.py` | Open. Nine tests wait for it. Behind `serve --explain` |
+| Exercise 9: `occlusion_contributions` in `src/fraudnet/explain.py` | Done on 2026-12-31. Its nine tests run as ordinary tests. Behind `serve --explain` |
 | Exercise 10: `population_stability_index` in `src/fraudnet/monitoring.py` | Open. Eleven tests wait for it. Behind `serve --drift` |
 | The decisions of ADR 006 | Proposed. To be confirmed or changed by the author |
 | The third CI job | Done. It passed on its first run on GitHub, on 2026-12-30, with the other two |
@@ -218,7 +242,7 @@ To check an exercise: `python -m pytest tests/test_exercises_9_and_10.py -v`.
 
 ## Next
 
-The two exercises. After them comes milestone 6, which the author added to the roadmap on 2026-12-30: a final cleanup, a validation of the whole, and making the repository public. It has not started, and it gets a progress record of its own when it does.
+Exercise 10. After it comes milestone 6, which the author added to the roadmap on 2026-12-30: a final cleanup, a validation of the whole, and making the repository public. It has not started, and it gets a progress record of its own when it does.
 
 The list below is a first proposal for what it holds, written on the day the milestone was added. It is the author's to change.
 

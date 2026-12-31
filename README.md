@@ -2,7 +2,7 @@
 
 Card fraud detection with a neural network built twice: once from scratch in NumPy, to show how training works underneath a framework, and once in PyTorch, to train it properly on real data.
 
-> **Status: work in progress.** Milestones 1 to 4 are done: the from-scratch engine is built and tested, it trains on real card transactions, a PyTorch implementation of the same network follows it through a whole training run, weight for weight, and the models have been evaluated against a tree baseline, with calibration and decisions priced in money. **The held-out test set was scored once, on 2026-12-29, under a plan written down beforehand.** Its figures are in the section "On the test set"; every other result below is a validation result. Milestone 5, packaging, is built: the from-scratch network answers over HTTP, and a [model card](MODEL_CARD.md) says what it is and is not fit for. Its two exercises are still to be written. Milestone 6, added on 2026-12-30, is the last pass before the repository is made public: a cleanup, a check of the whole from a fresh copy, and the publication itself. It has not started.
+> **Status: work in progress.** Milestones 1 to 4 are done: the from-scratch engine is built and tested, it trains on real card transactions, a PyTorch implementation of the same network follows it through a whole training run, weight for weight, and the models have been evaluated against a tree baseline, with calibration and decisions priced in money. **The held-out test set was scored once, on 2026-12-29, under a plan written down beforehand.** Its figures are in the section "On the test set"; every other result below is a validation result. Milestone 5, packaging, is built: the from-scratch network answers over HTTP, and a [model card](MODEL_CARD.md) says what it is and is not fit for. Of its two exercises, one is written and one is still to be. Milestone 6, added on 2026-12-30, is the last pass before the repository is made public: a cleanup, a check of the whole from a fresh copy, and the publication itself. It has not started.
 
 ## Why build it twice
 
@@ -190,7 +190,7 @@ To serve what was trained and evaluated:
 python -m fraudnet.serve                # serves runs/engine on http://127.0.0.1:8000
 ```
 
-The service needs a run of `train_engine` that has been scored and evaluated, because it answers with the calibration and the cut that `evaluate` chose. Open http://127.0.0.1:8000/docs in a browser for a description of every address and a form to try them. `--explain` and `--drift` switch on the two features that are left as exercises 9 and 10.
+The service needs a run of `train_engine` that has been scored and evaluated, because it answers with the calibration and the cut that `evaluate` chose. Open http://127.0.0.1:8000/docs in a browser for a description of every address and a form to try them. `--explain` and `--drift` switch on the two features that were left as exercises 9 and 10. Exercise 9 is written; until exercise 10 is, `/drift` answers 501.
 
 ## The engine in a few lines
 
@@ -248,7 +248,7 @@ Where to read:
 | 2 | Train the from-scratch network on real transaction data | Done |
 | 3 | PyTorch model: parity with the engine, then proper training | Done |
 | 4 | Evaluation: tree baseline, precision-recall, cost-based threshold, calibration | Done; the test set was scored once, on 2026-12-29 |
-| 5 | Packaging: continuous integration, a scoring API, a model card | Built on 2026-12-29; exercises 9 and 10 are still to be written |
+| 5 | Packaging: continuous integration, a scoring API, a model card | Built on 2026-12-29; exercise 9 is written, and exercise 10 is still to be |
 | 6 | Release: a final cleanup, a validation of the whole from a fresh clone, and making the repository public | Planned on 2026-12-30; not started |
 
 What milestone 6 is proposed to hold is listed under "Next" in the [milestone 5 progress record](docs/PROGRESS-m5-packaging.md).
