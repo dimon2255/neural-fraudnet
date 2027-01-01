@@ -4,9 +4,9 @@ Decisions are in [ADR 007](adr/007-release.md). What this milestone was proposed
 
 ## Status
 
-**Prepared on 2027-01-01 and merged into `main` through pull request 5 the same day. The repository is still private: making it public is a step only its author takes.** The work was done on the branch `users/m6-release`.
+**Done. Prepared on 2027-01-01, merged into `main` through pull request 5, and made public by its author the same day, a little before 17:05 UTC.** The work was done on the branch `users/m6-release`.
 
-After the merge the author made three decisions. The decisions of ADR 006 are accepted as written. The e-mail address in three merge commits stays as it is. And the repository gets the security settings a public repository should have: those GitHub allows on a private repository are set, and four wait for the switch. See "The security settings".
+After the merge the author made three decisions. The decisions of ADR 006 are accepted as written. The e-mail address in three merge commits stays as it is. And the repository gets the security settings a public repository should have: three were set while it was private, and the other four within minutes of the switch. See "The security settings". The public page was then read as a signed-out visitor gets it: see "The public page".
 
 What the milestone shows, in short:
 
@@ -29,7 +29,7 @@ Every figure in this record is a validation figure. No test row was read in this
 | 5 | Validation: a fresh clone, the Python versions, and continuous integration | Done: see Evidence |
 | 6 | What would become public, read once | Done. One finding, which the author decided to leave as it is |
 | 7 | Two independent reviews: of the change, and of what a stranger is told | Done. Both asked for changes, and all were made: see Review |
-| 8 | Making the repository public, and reading the public page | The author's |
+| 8 | Making the repository public, and reading the public page | The author made it public on 2027-01-01. The page was read signed out the same day |
 
 ## What was built
 
@@ -101,7 +101,7 @@ The tool writes 42 frames and the file holds 41: the last two are the same scree
 
 The tool that draws it is not in the repository. It needs Pillow, which the project does not depend on, and like the other one-off checks of these records it is described here and not kept as code. What it does: it reads the recorded lines, shows them in a window of 36 lines of 99 characters that scrolls as a terminal does, and gives each step the time listed above.
 
-Not checked: how the GIF looks on GitHub's page, which can only be seen once the commit is there, and on a narrow screen, where GitHub scales it down.
+Not checked: how the GIF looks on GitHub's page, which can only be seen once the commit is there, and on a narrow screen, where GitHub scales it down. (Seen on the public page later the same day: see "The public page". A narrow screen is still not tried.)
 
 ### The guard stopped the example at the model of seed 0
 
@@ -237,21 +237,21 @@ This is the proposal as it was made. What became of the part of it that concerns
 
 ### The security settings
 
-On 2027-01-01, after the merge, the author asked for the settings that protect a public repository. The repository was still private, on GitHub's free plan, and GitHub sets four of them only on a public repository. So three are in place and four wait.
+On 2027-01-01, after the merge, the author asked for the settings that protect a public repository. The repository was still private then, on GitHub's free plan, and GitHub sets four of them only on a public repository. Three were put in place at once. The other four were refused, and were set at about 17:05 UTC, a minute or two after the author made the repository public. All seven were then read back from GitHub.
 
 | Setting | State | How it is known |
 |---|---|---|
 | Alerts when a library the project lists has a known vulnerability (Dependabot) | **Turned on** | Read back: GitHub answers 204 for the repository's alerts, where it answered 404 before |
 | Which actions a workflow may use | **Limited to GitHub's own.** The workflow uses two, `actions/checkout` and `actions/setup-python`, and both are GitHub's | Read back: `allowed_actions` is `selected`, `github_owned_allowed` is true and `verified_allowed` false. All nine jobs passed under it when the run for the merge commit, `55d1581`, was run a second time |
 | What a workflow's token may do | Read only, and it may not approve a pull request. It was so already and was not changed | Read |
-| A rule for `main`: no force push and no deletion | Waits for the switch | GitHub refuses: "Upgrade to GitHub Pro or make this repository public to enable this feature." |
-| Approval before a pull request from a fork may run workflows, for every outside contributor | Waits | GitHub refuses: "Fork PR approval is not allowed for private repositories." |
-| Secret scanning, and the refusal of a push that holds a secret | Waits | While private the repository reports no such feature at all |
-| A private way to report a vulnerability | Waits | Not found while private |
+| A rule for `main`: no force push and no deletion | **Set after the switch.** Refused while private: "Upgrade to GitHub Pro or make this repository public to enable this feature." | Read back: the rules that apply to `main` are `deletion` and `non_fast_forward`, from one active ruleset, "Protect main", with nobody allowed to bypass it, the owner included |
+| Approval before a pull request from a fork may run workflows, for every outside contributor | **Set after the switch.** Refused while private: "Fork PR approval is not allowed for private repositories." | Read back: `all_external_contributors`. GitHub's own setting at the switch was first-time contributors only |
+| Secret scanning, and the refusal of a push that holds a secret | **Set after the switch.** GitHub had left both off | Read back: both `enabled`. No alert was open when it was read |
+| A private way to report a vulnerability | **Set after the switch** | Read back: enabled |
 
 The rule for `main` forbids two things and demands nothing else. It does not ask for a pull request or for passing checks, because small commits go straight to `main` here and are checked after they land.
 
-The four that wait are these commands, to be run from the repository's folder once it is public. **They have not been run: none can be, yet.** Their form was read from GitHub's documentation of its REST API, version 2026-03-10.
+The four that waited were set with these commands. Their form had been read from GitHub's documentation of its REST API, version 2026-03-10, and GitHub accepted each as written.
 
 ```bash
 gh api -X POST "repos/{owner}/{repo}/rulesets" --input - <<'JSON'
@@ -270,7 +270,27 @@ JSON
 gh api -X PUT "repos/{owner}/{repo}/private-vulnerability-reporting"
 ```
 
-Not set, and left to the author: GitHub's code scanning. It is free for a public repository, and it adds a workflow of GitHub's own that runs on every push and once a week.
+Not set, and left to the author: GitHub's code scanning, which is free for a public repository and adds a workflow of GitHub's own that runs on every push and once a week; and Dependabot's own pull requests for vulnerable libraries, which GitHub reports as off. The alerts are on.
+
+What the rule for `main` was not tested against: nobody tried a force push or a deletion to see it refused. It was read back, not provoked.
+
+### The public page
+
+Read on 2027-01-01, minutes after the switch, with no login: first by plain requests, then in a browser that was not signed in.
+
+| What | Found |
+|---|---|
+| The repository's page | Answers without a login and shows the README. GitHub names the licence: MIT |
+| The GIF at the top of the README | Served as an image of 202,421 bytes, the same bytes as the committed file. In the browser it plays inside GitHub's own player for animated images, 927 by 756 pixels shown 795 wide, and a frame of it was looked at and is legible |
+| The link in the caption | Lands on the heading of "Fifth result" |
+| The README's 35 links to files and folders of the repository | All answer |
+| Its two links to other sites, PyTorch's install page and the dataset's page | Both answer |
+| The five pages of diagrams | All 13 Mermaid diagrams are drawn: three each in `serving.md`, `data-pipeline.md` and `pytorch-training.md`, two each in `engine.md` and `evaluation.md`. The import picture of `serving.md`, which the cleanup had changed without drawing it, was looked at and shows the added `scoring.py` |
+| The licence file, the Actions page, the pull requests, the security page | All answer |
+
+What is public besides `main`: the merged branch `users/m6-release`, which holds nothing `main` does not, the five pull requests with their descriptions, and the logs of past workflow runs.
+
+Not checked: a narrow screen, the dark and the light theme side by side, and any page of the repository beyond those named here.
 
 ## Evidence
 
@@ -416,7 +436,8 @@ Beyond [ADR 007](adr/007-release.md):
 | The decisions of ADR 006 | Accepted by the author on 2027-01-01, as written |
 | The decisions of ADR 007 other than the licence, the example and the landing | Proposed. The author's to change |
 | The personal e-mail address in three merge commits | Decided on 2027-01-01: it stays as it is |
-| The repository's security settings | Three are set. Four wait for the switch: see "The security settings" |
+| The repository's security settings | All seven are set and read back: see "The security settings" |
 | Topics, Projects, Issues | Proposed above. Not changed |
-| Making the repository public | The author's step. No script or tool of this project makes it |
-| Reading the public page as a signed-out visitor: the README, the diagrams, the links | After the switch |
+| Making the repository public | Done by the author on 2027-01-01 |
+| Reading the public page as a signed-out visitor: the README, the diagrams, the links | Done on 2027-01-01: see "The public page" |
+| GitHub's code scanning | Not set. The author's choice |

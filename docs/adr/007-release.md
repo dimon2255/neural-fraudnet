@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted in part, 2027-01-01. The repository's author chose the licence, the form of the example and the way the milestone lands on that day. The other decisions below are proposed and built, and are the author's to change. Making the repository public is not decided here: it is a step only the author takes.
+Accepted in part, 2027-01-01. The repository's author chose the licence, the form of the example and the way the milestone lands on that day. The other decisions below are proposed and built, and are the author's to change. Making the repository public is not decided here: it is a step only the author takes. (The author took it on 2027-01-01.)
 
 ## Context
 

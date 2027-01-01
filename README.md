@@ -368,7 +368,7 @@ Where to read:
 | 3 | PyTorch model: parity with the engine, then proper training | Done |
 | 4 | Evaluation: tree baseline, precision-recall, cost-based threshold, calibration | Done; the test set was scored once, on 2026-12-29 |
 | 5 | Packaging: continuous integration, a scoring API, a model card | Built on 2026-12-29; both exercises were written on 2026-12-31 |
-| 6 | Release: a licence, a final cleanup, a validation of the whole from a fresh clone, and making the repository public | Prepared on 2027-01-01. Making it public is a step only its author takes |
+| 6 | Release: a licence, a final cleanup, a validation of the whole from a fresh clone, and making the repository public | Done. Made public by its author on 2027-01-01 |
 
 Each milestone has a progress record under [`docs/`](docs/), with its results, the commands that were run, what the tests establish and what they do not, and what an independent review found. Design decisions are recorded in [`docs/adr/`](docs/adr/).
 

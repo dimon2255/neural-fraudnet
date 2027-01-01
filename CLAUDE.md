@@ -11,7 +11,9 @@ Two commitments from [ADR 001](docs/adr/001-build-the-network-twice.md) shape ev
 - The engine's correctness rests on tests (numerical gradients and PyTorch parity), not on inspection. Since milestone 3 that includes whole training runs: the two implementations are trained side by side and must agree.
 - Results are reported as they come out, including when the network loses to a simpler model, or when the framework turns out slower than the from-scratch code. The docs say such things plainly.
 
-Milestones: 1 engine (done), 2 real data and first training (done), 3 PyTorch model (done), 4 evaluation (done: measured on the validation part, and once on the held-back test part on 2026-12-29), 5 packaging (built on 2026-12-29: a scoring API and a model card; both of its exercises are written), 6 release (prepared on 2027-01-01: an MIT licence, a cleanup, an example that trains one epoch at a time and asks the API after each, and a validation from a fresh clone; making the repository public is a step only its author takes). The README has the roadmap; `docs/PROGRESS-m<N>-<slug>.md` has each milestone's state.
+Milestones: 1 engine (done), 2 real data and first training (done), 3 PyTorch model (done), 4 evaluation (done: measured on the validation part, and once on the held-back test part on 2026-12-29), 5 packaging (built on 2026-12-29: a scoring API and a model card; both of its exercises are written), 6 release (done on 2027-01-01: an MIT licence, a cleanup, an example that trains one epoch at a time and asks the API after each, a validation from a fresh clone, and the repository made public by its author). The README has the roadmap; `docs/PROGRESS-m<N>-<slug>.md` has each milestone's state.
+
+**The repository is public since 2027-01-01.** Whatever is pushed is published, and cannot be taken back: `main` refuses a force push and a deletion, for everyone. Before a push, read what is in it for names, paths and addresses that are not this project's. GitHub refuses a push that holds a secret it recognises, and a workflow may use only GitHub's own actions. The settings, and how each was checked, are in the milestone 6 record.
 
 ## Commands
 
