@@ -64,7 +64,16 @@ def population_stability_index(reference, observed, floor: float = 1e-4) -> floa
     natural logarithm.
     The tests in tests/test_exercises_9_and_10.py tell you when it is right.
     """
-    raise NotImplementedError("Exercise 10: population_stability_index is not written yet")
+
+    reference_array = np.asarray(reference, dtype=np.float64)
+    observed_array = np.asarray(observed, dtype=np.float64)
+
+    reference_share = np.maximum(reference_array / np.sum(reference_array), floor)
+    observed_share = np.maximum(observed_array / np.sum(observed_array), floor)
+
+    return float(
+        np.sum((observed_share - reference_share) * np.log(observed_share / reference_share))
+    )
 
 
 class ScoreMonitor:

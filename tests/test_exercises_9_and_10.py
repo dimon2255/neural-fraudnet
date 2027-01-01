@@ -22,10 +22,6 @@ from fraudnet.explain import occlusion_contributions
 from fraudnet.monitoring import ScoreMonitor, population_stability_index
 from fraudnet.serving import Scorer
 
-exercise_10 = pytest.mark.xfail(
-    raises=NotImplementedError, reason="Exercise 10: population_stability_index is not written yet"
-)
-
 
 def served(csv_file, tmp_path, *extra):
     """A small run that is trained, scored and evaluated, opened for serving.
@@ -177,12 +173,10 @@ def test_a_served_network_points_at_the_features_the_frauds_were_planted_in(csv_
 # ----------------------------------------------------------------- exercise 10
 
 
-@exercise_10
 def test_two_identical_spreads_score_zero():
     assert population_stability_index([50, 30, 20], [50, 30, 20]) == 0.0
 
 
-@exercise_10
 def test_only_the_shares_matter_not_the_totals():
     # Whichever of the two totals is the larger.
     assert population_stability_index([500, 300, 200], [5, 3, 2]) == pytest.approx(0.0, abs=1e-12)
@@ -193,7 +187,6 @@ def test_only_the_shares_matter_not_the_totals():
     assert hand_worked > 0.1
 
 
-@exercise_10
 def test_a_hand_worked_index():
     # Shares 0.5 and 0.5 then, 0.8 and 0.2 now:
     #   (0.8 - 0.5) * ln(0.8 / 0.5)  +  (0.2 - 0.5) * ln(0.2 / 0.5)
@@ -201,7 +194,6 @@ def test_a_hand_worked_index():
     assert population_stability_index([50, 50], [80, 20]) == pytest.approx(0.3 * math.log(4.0))
 
 
-@exercise_10
 def test_it_does_not_matter_which_spread_is_called_the_reference():
     then, now = [400, 300, 150, 100, 40, 10], [300, 320, 180, 120, 60, 20]
 
@@ -211,7 +203,6 @@ def test_it_does_not_matter_which_spread_is_called_the_reference():
     assert population_stability_index(then, now) > 0.01
 
 
-@exercise_10
 def test_the_index_is_never_negative_and_grows_as_the_spreads_move_apart():
     rng = np.random.default_rng(0)
     for _ in range(50):
@@ -223,7 +214,6 @@ def test_the_index_is_never_negative_and_grows_as_the_spreads_move_apart():
     assert 0.0 < near < far
 
 
-@exercise_10
 def test_an_empty_band_is_counted_as_the_floor():
     # Shares 1 and 0 then, 0.5 and 0.5 now. The 0 is raised to the floor:
     #   (0.5 - 1) * ln(0.5 / 1)  +  (0.5 - floor) * ln(0.5 / floor)
@@ -241,7 +231,6 @@ def test_an_empty_band_is_counted_as_the_floor():
     assert math.isfinite(population_stability_index([100, 0, 0], [0, 0, 100]))
 
 
-@exercise_10
 def test_a_share_above_the_floor_is_left_as_it_is():
     # 2 in 100 is above a floor of 0.01 and below a floor of 0.05.
     untouched = population_stability_index([98, 2], [50, 50], floor=0.01)
@@ -252,7 +241,6 @@ def test_a_share_above_the_floor_is_left_as_it_is():
     assert raised < untouched
 
 
-@exercise_10
 def test_the_index_is_a_plain_float_whatever_the_counts_are_given_as():
     as_lists = population_stability_index([50, 50], [80, 20])
     as_arrays = population_stability_index(np.array([50, 50]), np.array([80, 20]))
@@ -261,7 +249,6 @@ def test_the_index_is_a_plain_float_whatever_the_counts_are_given_as():
     assert as_lists == as_arrays
 
 
-@exercise_10
 def test_the_counts_are_not_changed():
     then, now = np.array([100, 0]), np.array([50, 50])
 
@@ -270,7 +257,6 @@ def test_the_counts_are_not_changed():
     assert then.tolist() == [100, 0] and now.tolist() == [50, 50]
 
 
-@exercise_10
 def test_a_service_that_scores_the_validation_rows_again_has_not_drifted(csv_file, tmp_path):
     """Through the scoring core and the monitor, with a trained model."""
     scorer, _, components, amount = served(csv_file, tmp_path)
@@ -284,7 +270,6 @@ def test_a_service_that_scores_the_validation_rows_again_has_not_drifted(csv_fil
     json.dumps(report, allow_nan=False)
 
 
-@exercise_10
 def test_a_service_that_only_sees_the_flagged_rows_has_drifted(csv_file, tmp_path):
     scorer, _, components, amount = served(csv_file, tmp_path)
     monitor = ScoreMonitor.from_validation(scorer.validation)

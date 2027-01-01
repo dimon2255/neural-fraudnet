@@ -4,7 +4,7 @@ Decisions are in [ADR 006](adr/006-scoring-api.md). The flow is drawn in [`diagr
 
 ## Status
 
-**Built on 2026-12-29. Exercise 9 was written on 2026-12-31 and exercise 10 is open; the decisions await the author's confirmation.** The from-scratch network can now be asked about one transaction over HTTP, and the answer is the one the evaluation measured: sent through the running service, the 47,445 validation transactions of a real run came back with the scores of the evaluation's own file, to within 1.8e-15, and with the decisions it had counted. The test part was not touched: the service never reads the dataset.
+**Built on 2026-12-29. Both exercises were written on 2026-12-31; the decisions await the author's confirmation.** The from-scratch network can now be asked about one transaction over HTTP, and the answer is the one the evaluation measured: sent through the running service, the 47,445 validation transactions of a real run came back with the scores of the evaluation's own file, to within 1.8e-15, and with the decisions it had counted. The test part was not touched: the service never reads the dataset.
 
 The work was done on the branch `users/m5-packaging` and merged into `main` through pull request 4 on 2026-12-31. All three jobs of continuous integration passed on its first run on GitHub, on 2026-12-30. That was the first run of the third job anywhere but the machine it was written on, and the first run of this milestone's code on Linux. The figures are under Evidence.
 
@@ -109,6 +109,45 @@ The same five lead, in the same order, in all five seeds. The linear layer of se
 
 **Not checked:** hiding two or more inputs together; any other way of explaining a score, to compare with; the PyTorch and tree runs, which the service does not serve; and whether the leading components are ones a person would call suspicious, which this dataset cannot answer.
 
+### Exercise 10 on a real run
+
+`population_stability_index` was written by the repository's author on 2026-12-31 and tried on 2027-01-01 through `ScoreMonitor`, the class the service counts with. The rows are the validation part, 47,445 transactions of which 96 are fraud, and in one case the training part. No test row was read and no run folder was written. The model is the engine's network of seed 0 unless another is named.
+
+**The rows the reference was made from give exactly 0.** Served again, the validation rows give an index of 0.0 in all ten runs the service can serve: five of the network and five of the linear layer.
+
+**A sample of those same rows does not.** Rows were drawn from the validation part without replacement, 1,000 draws for each size, from seed 0:
+
+| Rows served | Median index | 95th percentile | Draws above 0.1 | Draws above 0.25 |
+|---|---|---|---|---|
+| 100 | 0.022 | 0.066 | 2.3% | 2.0% |
+| 1,000 | 0.004 | 0.010 | None | None |
+| 10,000 | Below 0.001 | 0.001 | None | None |
+
+So the two lines of the rule of thumb say little before about a thousand rows have been served. With 100 rows, one draw in fifty crosses 0.25 with nothing changed.
+
+**Inside the data that may be used, the index stays low.** Hour by hour through the twelve hours of the validation part it runs from 0.002 to 0.054, and it is highest in the hours that hold the fewest rows (hour 26, with 1,752). The first six hours give 0.007 and the last six 0.002. The training part, 144,786 rows of the day before, gives 0.011 against the validation reference, although the model was fitted on those rows.
+
+**The index watches the bulk of the payments, and the frauds are not in it.** Changes made on purpose to what is served:
+
+| What was served | Index |
+|---|---|
+| The validation rows with the frauds taken out | 0.003 |
+| The validation rows with every fraud served twice | 0.001 |
+| The validation rows with every fraud served ten times | 0.032 |
+| The validation rows with every amount multiplied by 100 | 0.0003 |
+| The validation rows with V14 lower by 0.5 | 0.039 |
+| The validation rows with V14 lower by 1 | 0.196 |
+| The validation rows with V14 lower by 2 | 1.49 |
+| Only the 97 rows that the single cut flags | 15.2 |
+
+- **A fraud rate that doubles, or falls to nothing, is not seen.** Both stay far below 0.1, which the rule of thumb reads as "no real change". The frauds are 0.2% of the rows, and the index weighs each band by its share.
+- **A shift in the input the network leans on most is seen.** V14 is that input by exercise 9. Lower by 1 on every row it lands between the two lines, and lower by 2 far past them.
+- **Amounts a hundred times too large are not seen, and they change the decisions.** The score hardly moves with the amount: the largest move of a logit is 0.39, and the single cut flags 98 rows where it flagged 97. The expected-cost rule multiplies by the amount, and it flags 1,475 rows where it flagged 101.
+
+The monitor counts the probabilities the service gives out. It does not watch the inputs, the decisions or the fraud rate, and these figures show what that leaves out.
+
+**Not checked:** the test part. Its saved scores were not read. Whether the spread of scores moved between the validation half-day and the test half-day is a question this function could answer from those files; it would be a new figure from the test part, so it is the author's to ask. Also not checked: other bands or another floor than the defaults, the index on the inputs instead of the scores, and a service in real use, which this project does not have.
+
 ## Evidence
 
 Run on 2026-12-29, in the project's environment (Python 3.12.1, NumPy 2.5.5, PyTorch 2.14.1, scikit-learn 1.10.0, FastAPI 0.170.4, pydantic 2.14.4, uvicorn 0.58.0, httpx2 2.18.4).
@@ -119,7 +158,7 @@ ruff check                  All checks passed!
 ruff format --check         100 files already formatted
 ```
 
-The 20 expected failures are the tests of exercises 9 and 10. Before this milestone the suite had 755 tests. The 112 new passing ones are 39 for the scoring core, 56 for the web layer, 15 for the monitor and 2 more import rules. Eight of them were added after the review. Before the review the suite stood at 859 passed and ran in 44 seconds; why the last run took three times as long was not found. No process of this work was still running, and the machine's load during the run was not measured. The suite was run once more on 2026-12-30, before the commit and with only documents changed since: 867 passed, 20 xfailed in 54 seconds, and both `ruff` commands clean. On 2026-12-31, with exercise 9 written and the markers off its nine tests: 876 passed, 11 xfailed in 55 seconds, and both `ruff` commands clean. The 11 are the tests of exercise 10.
+The 20 expected failures are the tests of exercises 9 and 10. Before this milestone the suite had 755 tests. The 112 new passing ones are 39 for the scoring core, 56 for the web layer, 15 for the monitor and 2 more import rules. Eight of them were added after the review. Before the review the suite stood at 859 passed and ran in 44 seconds; why the last run took three times as long was not found. No process of this work was still running, and the machine's load during the run was not measured. The suite was run once more on 2026-12-30, before the commit and with only documents changed since: 867 passed, 20 xfailed in 54 seconds, and both `ruff` commands clean. On 2026-12-31, with exercise 9 written and the markers off its nine tests: 876 passed, 11 xfailed in 55 seconds, and both `ruff` commands clean. The 11 are the tests of exercise 10. On 2027-01-01, with exercise 10 written as well and no marker left: 887 passed and none expected to fail, in 164 seconds, and both `ruff` commands clean. That run was three times slower than the one before it; nothing in the tests had changed, and why was not looked into.
 
 Two of the three CI jobs were rehearsed the same day in fresh virtual environments on this machine (Windows, Python 3.12.1), with the commands of the workflow file: once before the review, and again on the code as it stands after the review's fixes. These are the figures of the second rehearsal. The third job, with PyTorch and scikit-learn, is the project's environment above with FastAPI added.
 
@@ -233,7 +272,7 @@ Beyond [ADR 006](adr/006-scoring-api.md):
 | Item | State |
 |---|---|
 | Exercise 9: `occlusion_contributions` in `src/fraudnet/explain.py` | Done on 2026-12-31. Its nine tests run as ordinary tests. Behind `serve --explain` |
-| Exercise 10: `population_stability_index` in `src/fraudnet/monitoring.py` | Open. Eleven tests wait for it. Behind `serve --drift` |
+| Exercise 10: `population_stability_index` in `src/fraudnet/monitoring.py` | Done on 2026-12-31. Its eleven tests run as ordinary tests. Behind `serve --drift` |
 | The decisions of ADR 006 | Proposed. To be confirmed or changed by the author |
 | The third CI job | Done. It passed on its first run on GitHub, on 2026-12-30, with the other two |
 | Milestone 6: release | Added to the roadmap on 2026-12-30. Not started. See "Next" |
@@ -242,13 +281,13 @@ To check an exercise: `python -m pytest tests/test_exercises_9_and_10.py -v`.
 
 ## Next
 
-Exercise 10. After it comes milestone 6, which the author added to the roadmap on 2026-12-30: a final cleanup, a validation of the whole, and making the repository public. It has not started, and it gets a progress record of its own when it does.
+Milestone 6 comes next. The author added it to the roadmap on 2026-12-30: a final cleanup, a validation of the whole, and making the repository public. It has not started, and it gets a progress record of its own when it does.
 
 The list below is a first proposal for what it holds, written on the day the milestone was added. It is the author's to change.
 
 **Cleanup**
 
-- Exercises 9 and 10 are written, and what they show on a real run is recorded.
+- Exercises 9 and 10 are written, and what they show on a real run is recorded. Done on 2027-01-01: see the two sections under Results.
 - The decisions of ADR 006 are confirmed or changed.
 - The README, the model card, the progress records, the decision records and `CLAUDE.md` are read once more, in order, for statements that later work made untrue. The README stops saying "work in progress".
 - A licence is chosen and its file added. The repository has none today, and a public repository without one gives its readers no stated right to use the code. Which licence is the author's choice.
