@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed, 2026-12-29. Built as described below. The repository's author has not yet confirmed the choices, so any of them can still change.
+Accepted, 2027-01-01. Proposed on 2026-12-29 and built as described below. The repository's author accepted the choices on 2027-01-01, as written.
 
 ## Context
 

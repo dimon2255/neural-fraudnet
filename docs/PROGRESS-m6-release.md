@@ -4,7 +4,9 @@ Decisions are in [ADR 007](adr/007-release.md). What this milestone was proposed
 
 ## Status
 
-**Prepared on 2027-01-01. The repository is still private: making it public is a step only its author takes.** The work is on the branch `users/m6-release`.
+**Prepared on 2027-01-01 and merged into `main` through pull request 5 the same day. The repository is still private: making it public is a step only its author takes.** The work was done on the branch `users/m6-release`.
+
+After the merge the author made three decisions. The decisions of ADR 006 are accepted as written. The e-mail address in three merge commits stays as it is. And the repository gets the security settings a public repository should have: those GitHub allows on a private repository are set, and four wait for the switch. See "The security settings".
 
 What the milestone shows, in short:
 
@@ -25,7 +27,7 @@ Every figure in this record is a validation figure. No test row was read in this
 | 3 | The example: the loop with the API's answers | Done |
 | 4 | Cleanup: statements that are no longer true, and what nothing uses | Done |
 | 5 | Validation: a fresh clone, the Python versions, and continuous integration | Done: see Evidence |
-| 6 | What would become public, read once | Done. One finding, left to the author |
+| 6 | What would become public, read once | Done. One finding, which the author decided to leave as it is |
 | 7 | Two independent reviews: of the change, and of what a stranger is told | Done. Both asked for changes, and all were made: see Review |
 | 8 | Making the repository public, and reading the public page | The author's |
 
@@ -188,7 +190,7 @@ Read on 2027-01-01, before anything was pushed from this milestone.
 | Branches, tags, releases, issues | Listed | One branch, `main`. No tags, releases or issues |
 | The dataset, the run folders, the private notes | `git check-ignore` | All ignored, and none was ever committed |
 
-The three commits are the merges of pull requests 2, 3 and 4, made with GitHub's merge button, which signs a merge with the account's primary address unless the account is set to keep it private. Two things can be done, and neither was: the account's e-mail setting can be changed so that future merges carry the private address, and the history can be rewritten, which replaces every commit from the first of the three onwards and needs a forced push over `main`. Both are the author's to decide.
+The three commits are the merges of pull requests 2, 3 and 4, made with GitHub's merge button, which signs a merge with the account's primary address unless the account is set to keep it private. Two things can be done, and neither was: the account's e-mail setting can be changed so that future merges carry the private address, and the history can be rewritten, which replaces every commit from the first of the three onwards and needs a forced push over `main`. Both are the author's to decide. On 2027-01-01 the author decided to leave the three commits as they are.
 
 Not read: the logs of past workflow runs, which become public with the repository. They are the output of the test commands on GitHub's own machines.
 
@@ -196,7 +198,7 @@ The workflow file was read for what a public repository changes. It has read-onl
 
 ### Settings proposed for the author
 
-None of these was changed.
+This is the proposal as it was made. What became of the part of it that concerns security is in the next section. The rest was not changed.
 
 | Setting | Proposal |
 |---|---|
@@ -204,8 +206,45 @@ None of these was changed.
 | Topics | `neural-network`, `from-scratch`, `numpy`, `pytorch`, `autograd`, `backpropagation`, `fraud-detection`, `imbalanced-data`, `model-evaluation`, `fastapi`, `educational` |
 | What protects `main` | A rule that forbids force pushes and deletion. Not a rule that demands a pull request: small commits go straight to `main` here, and CI runs on them |
 | Workflows from forks | Require approval for all outside contributors, not only first-time ones |
-| Wiki, Projects | Off. Both are empty |
+| Wiki, Projects | Off. The wiki is off already; Projects is on and empty |
 | Issues | On if questions are welcome. The README promises no maintenance either way |
+
+### The security settings
+
+On 2027-01-01, after the merge, the author asked for the settings that protect a public repository. The repository was still private, on GitHub's free plan, and GitHub sets four of them only on a public repository. So three are in place and four wait.
+
+| Setting | State | How it is known |
+|---|---|---|
+| Alerts when a library the project lists has a known vulnerability (Dependabot) | **Turned on** | Read back: GitHub answers 204 for the repository's alerts, where it answered 404 before |
+| Which actions a workflow may use | **Limited to GitHub's own.** The workflow uses two, `actions/checkout` and `actions/setup-python`, and both are GitHub's | Read back: `allowed_actions` is `selected`, `github_owned_allowed` is true and `verified_allowed` false. All nine jobs passed under it when the run for the merge commit, `55d1581`, was run a second time |
+| What a workflow's token may do | Read only, and it may not approve a pull request. It was so already and was not changed | Read |
+| A rule for `main`: no force push and no deletion | Waits for the switch | GitHub refuses: "Upgrade to GitHub Pro or make this repository public to enable this feature." |
+| Approval before a pull request from a fork may run workflows, for every outside contributor | Waits | GitHub refuses: "Fork PR approval is not allowed for private repositories." |
+| Secret scanning, and the refusal of a push that holds a secret | Waits | While private the repository reports no such feature at all |
+| A private way to report a vulnerability | Waits | Not found while private |
+
+The rule for `main` forbids two things and demands nothing else. It does not ask for a pull request or for passing checks, because small commits go straight to `main` here and are checked after they land.
+
+The four that wait are these commands, to be run from the repository's folder once it is public. **They have not been run: none can be, yet.** Their form was read from GitHub's documentation of its REST API, version 2026-03-10.
+
+```bash
+gh api -X POST "repos/{owner}/{repo}/rulesets" --input - <<'JSON'
+{
+  "name": "Protect main",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+  "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}]
+}
+JSON
+gh api -X PUT "repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval" -f approval_policy=all_external_contributors
+gh api -X PATCH "repos/{owner}/{repo}" --input - <<'JSON'
+{"security_and_analysis": {"secret_scanning": {"status": "enabled"}, "secret_scanning_push_protection": {"status": "enabled"}}}
+JSON
+gh api -X PUT "repos/{owner}/{repo}/private-vulnerability-reporting"
+```
+
+Not set, and left to the author: GitHub's code scanning. It is free for a public repository, and it adds a workflow of GitHub's own that runs on every push and once a week.
 
 ## Evidence
 
@@ -348,9 +387,10 @@ Beyond [ADR 007](adr/007-release.md):
 
 | Item | State |
 |---|---|
-| The decisions of ADR 006 | Still "Proposed". To be confirmed or changed by the author |
+| The decisions of ADR 006 | Accepted by the author on 2027-01-01, as written |
 | The decisions of ADR 007 other than the licence, the example and the landing | Proposed. The author's to change |
-| The personal e-mail address in three merge commits | The author's decision. See "What would become public" |
-| The repository's settings | Proposed above. Not changed |
+| The personal e-mail address in three merge commits | Decided on 2027-01-01: it stays as it is |
+| The repository's security settings | Three are set. Four wait for the switch: see "The security settings" |
+| Topics, Projects, Issues | Proposed above. Not changed |
 | Making the repository public | The author's step. No script or tool of this project makes it |
 | Reading the public page as a signed-out visitor: the README, the diagrams, the links | After the switch |

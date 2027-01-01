@@ -4,7 +4,7 @@ Decisions are in [ADR 006](adr/006-scoring-api.md). The flow is drawn in [`diagr
 
 ## Status
 
-**Built on 2026-12-29. Both exercises were written on 2026-12-31; the decisions await the author's confirmation.** The from-scratch network can now be asked about one transaction over HTTP, and the answer is the one the evaluation measured: sent through the running service, the 47,445 validation transactions of a real run came back with the scores of the evaluation's own file, to within 1.8e-15, and with the decisions it had counted. The test part was not touched: the service never reads the dataset.
+**Built on 2026-12-29. Both exercises were written on 2026-12-31; the decisions await the author's confirmation.** (The author accepted them on 2027-01-01, as written.) The from-scratch network can now be asked about one transaction over HTTP, and the answer is the one the evaluation measured: sent through the running service, the 47,445 validation transactions of a real run came back with the scores of the evaluation's own file, to within 1.8e-15, and with the decisions it had counted. The test part was not touched: the service never reads the dataset.
 
 The work was done on the branch `users/m5-packaging` and merged into `main` through pull request 4 on 2026-12-31. All three jobs of continuous integration passed on its first run on GitHub, on 2026-12-30. That was the first run of the third job anywhere but the machine it was written on, and the first run of this milestone's code on Linux. The figures are under Evidence.
 
@@ -20,7 +20,7 @@ What the milestone shows, in short:
 
 | Phase | Content | State |
 |---|---|---|
-| 1 | Decisions (ADR 006) | Written, awaiting the author's confirmation |
+| 1 | Decisions (ADR 006) | Written on 2026-12-29. Accepted by the author on 2027-01-01 |
 | 2 | The scoring core: a run folder in, scores and decisions out | Done |
 | 3 | The web layer and its checks on a request | Done |
 | 4 | Exercises 9 and 10 left as stubs, with their tests | Done |
@@ -273,7 +273,7 @@ Beyond [ADR 006](adr/006-scoring-api.md):
 |---|---|
 | Exercise 9: `occlusion_contributions` in `src/fraudnet/explain.py` | Done on 2026-12-31. Its nine tests run as ordinary tests. Behind `serve --explain` |
 | Exercise 10: `population_stability_index` in `src/fraudnet/monitoring.py` | Done on 2026-12-31. Its eleven tests run as ordinary tests. Behind `serve --drift` |
-| The decisions of ADR 006 | Proposed. To be confirmed or changed by the author |
+| The decisions of ADR 006 | Accepted by the author on 2027-01-01, as written |
 | The third CI job | Done. It passed on its first run on GitHub, on 2026-12-30, with the other two |
 | Milestone 6: release | Added to the roadmap on 2026-12-30. Started on 2027-01-01: see the [milestone 6 record](PROGRESS-m6-release.md) |
 
@@ -288,7 +288,7 @@ The list below is a first proposal for what it holds, written on the day the mil
 **Cleanup**
 
 - Exercises 9 and 10 are written, and what they show on a real run is recorded. Done on 2027-01-01: see the two sections under Results.
-- The decisions of ADR 006 are confirmed or changed.
+- The decisions of ADR 006 are confirmed or changed. Done on 2027-01-01: the author accepted them as written.
 - The README, the model card, the progress records, the decision records and `CLAUDE.md` are read once more, in order, for statements that later work made untrue. The README stops saying "work in progress".
 - A licence is chosen and its file added. The repository has none today, and a public repository without one gives its readers no stated right to use the code. Which licence is the author's choice.
 - Whatever no longer serves a purpose goes: a flag, a helper or a paragraph that nothing uses.

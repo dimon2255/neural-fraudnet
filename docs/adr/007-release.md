@@ -71,7 +71,7 @@ Everything on the training and validation parts can be run again from a seed. Th
 
 ## What is deliberately not built
 
-- **The history is not rewritten.** Three merge commits carry the author's personal e-mail address where the other commits carry GitHub's private one. Removing it means replacing every commit from the first of them onwards and pushing over `main`. Whether that is worth it is the author's decision, and this milestone does not do it.
+- **The history is not rewritten.** Three merge commits carry the author's personal e-mail address where the other commits carry GitHub's private one. Removing it means replacing every commit from the first of them onwards and pushing over `main`. Whether that is worth it is the author's decision, and this milestone does not do it. (Decided on 2027-01-01: the author leaves the three commits as they are.)
 - **No package on PyPI, no release tag, no container image.** The project is read and run from a clone. ADR 006 gives the reasons for the image.
 - **No contribution guide, code of conduct or security policy.** They promise a maintained project. This is a finished learning project, and the README says so. They are easy to add if readers turn up.
 - **No model is committed.** As before: a model is trained from the data in seconds, and a committed model could not be told from one whose test part has been scored.
