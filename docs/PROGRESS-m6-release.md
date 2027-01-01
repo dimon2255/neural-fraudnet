@@ -36,6 +36,7 @@ Every figure in this record is a validation figure. No test row was read in this
 | File | Content |
 |---|---|
 | `LICENSE` | The MIT licence |
+| `docs/assets/watch-it-learn.gif` | The animation at the top of the README, added after the merge: see "The animation" |
 | `examples/watch_it_learn.py` | The loop, epoch by epoch, with the API asked after each |
 | `tests/test_watch_it_learn.py` | Sixteen tests of the example, on small files in the dataset's format |
 | `docs/adr/007-release.md` | The decisions of this milestone |
@@ -75,7 +76,32 @@ Over the whole validation part, 47,445 transactions of which 96 are fraud, the s
 - **The largest fraud never gets a probability above 0.0012.** The network does not find it at any epoch.
 - **The largest genuine payment is never flagged.** Under the two assumed prices the expected-cost rule would stop a payment of 18,910.00 at a probability above 0.00053. The highest probability any of the twenty models gave it is 0.00000065.
 - **After one epoch the expected-cost rule flags nothing at all.** The corrected probabilities of that model are still too low everywhere for the rule, while its cut already separates 54 frauds.
-- **Twenty epochs, each saved, scored, evaluated and served, took 6.0 seconds**, measured once.
+- **Twenty epochs, each saved, scored, evaluated and served, took 6.0 seconds** in the first run, and 9.0 in the second, which is the run the README now shows. Nothing but the time differs between the two.
+
+### The animation
+
+Added on 2027-01-01, after the merge, at the author's request: a GIF of 30 seconds at the top of the README. The request named a replay harness and a dashboard, and the repository has neither; asked what was meant, the author chose the example in a terminal.
+
+- **It is a run, not a drawing of one.** `python examples/watch_it_learn.py --seed 5` was run again and every line it printed was recorded, 63 lines in 9.7 seconds for the whole command. Apart from the time taken, "9.0 seconds" where the first run said 6.0, the lines are the ones already in the README: the same probabilities, decisions and model hashes. The GIF is drawn from that record and from nothing else.
+- **The pace is not the run's own.** The run waits two seconds while the dataset is read and then prints its twenty table lines in under seven. In the GIF a line appears every 0.65 seconds, the tenth epoch stays nearly twice as long because that is where an answer changes, and each of the API's two whole answers stays 2.8 seconds. The caption says that the run was replayed over 30 seconds and took 9.
+- **Nothing is added to the text.** No colour marks "flag", because the example prints none. The command is shown being typed after a `$`, as the README writes commands.
+- **The README's text block was brought into line with it**: the one line that gives the time now reads 9.0 seconds, so the block and the GIF are the same run.
+
+```
+watch-it-learn.gif: 42 frames, 30.0 s, 927x756, 198 KB, font CascadiaMono.ttf
+PASS  is a GIF: GIF
+PASS  lasts 30 seconds, to a tenth: 30.00 s
+PASS  repeats without end: 0
+PASS  is at most 1,000 pixels wide: 927x756
+PASS  is under 1 MB: 198 KB
+PASS  no frame shorter than 0.1 s: 110 ms
+```
+
+The tool writes 42 frames and the file holds 41: the last two are the same screen and are stored as one. Three frames were also looked at: the command being typed, the table at the tenth epoch, and the last screen with both answers.
+
+The tool that draws it is not in the repository. It needs Pillow, which the project does not depend on, and like the other one-off checks of these records it is described here and not kept as code. What it does: it reads the recorded lines, shows them in a window of 36 lines of 99 characters that scrolls as a terminal does, and gives each step the time listed above.
+
+Not checked: how the GIF looks on GitHub's page, which can only be seen once the commit is there, and on a narrow screen, where GitHub scales it down.
 
 ### The guard stopped the example at the model of seed 0
 

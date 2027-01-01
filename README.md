@@ -2,6 +2,10 @@
 
 Card fraud detection with a neural network built twice: once from scratch in NumPy, to show how training works underneath a framework, and once in PyTorch, to train it properly on real data.
 
+![A terminal runs the example. The network is trained one epoch at a time, and after each epoch a new line of a table shows what the scoring API answers about three transactions. At the tenth epoch the answer about the smallest fraud changes from pass to flag, while the largest fraud is never flagged.](docs/assets/watch-it-learn.gif)
+
+*The output of one run of `python examples/watch_it_learn.py --seed 5`, replayed over 30 seconds; the run itself took 9. After every epoch the from-scratch network is saved, evaluated and served, and the API is asked about three transactions. Every figure is a validation figure, and the two decisions rest on two assumed prices. What the three rows show, and what they do not, is under [Fifth result](#fifth-result-watching-it-learn-through-the-api).*
+
 > **Status: built.** The from-scratch engine is built and tested, it trains on real card transactions, a PyTorch implementation of the same network follows it through a whole training run, weight for weight, and the models have been evaluated against a tree baseline, with calibration and decisions priced in money. The from-scratch network answers over HTTP, and a [model card](MODEL_CARD.md) says what it is and is not fit for. **The held-out test set was scored once, on 2026-12-29, under a plan written down beforehand.** Its figures are in the section "On the test set"; every other result below is a validation result. This is a learning project and a demonstration: it cannot score a real payment, and the section "What you can reproduce" says what a reader can check for themselves.
 
 ## Why build it twice
@@ -191,7 +195,7 @@ epoch  train loss  val AP | probability cut  rule | probability cut  rule | prob
    18     0.00347  0.8574 |     0.95339 flag flag |     0.00001 pass pass |     0.00000 pass pass
    19     0.00353  0.8590 |     0.95552 flag flag |     0.00012 pass pass |     0.00000 pass pass
    20     0.00354  0.8615 |     0.94913 flag flag |     0.00008 pass pass |     0.00000 pass pass
-20 epochs in 6.0 seconds; each one is a run that can be served, under runs\watch
+20 epochs in 9.0 seconds; each one is a run that can be served, under runs\watch
 cut: the single cut chosen on validation. rule: the expected-cost rule, which rests
 on two assumed prices (10 for a false alarm, the amount plus 20 for a missed fraud).
 ```

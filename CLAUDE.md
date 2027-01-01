@@ -157,5 +157,6 @@ Non-trivial work keeps `docs/` current, and the docs are part of the deliverable
 - `docs/adr/NNN-slug.md`: one decision each (Status, Context, Decision, Consequences).
 - `docs/PROGRESS-m<N>-<slug>.md`: one per milestone, with status, results, evidence (the commands run, what the passing tests establish and what they do not), the independent review and its fixes, decisions made on the way, and open items.
 - `docs/diagrams/*.md`: Mermaid diagrams.
+- `docs/assets/watch-it-learn.gif`: the animation at the top of the README. It is the output of one run of `examples/watch_it_learn.py --seed 5`, drawn line for line and paced to 30 seconds. It and the text block under "Fifth result" show the same run, so a change to what the example prints means a new run, a new block and a new GIF. The milestone 6 record says how it was made; the tool is not in the repository, because it needs Pillow.
 
 Conventions in prose and docstrings: plain language a newcomer can follow, with docstrings that explain why and not only what. Prose uses British spelling (optimiser, standardise) while code identifiers follow PyTorch's names (`Optimizer`, `Standardizer`). State only what was measured, say what was not checked, and keep verified facts apart from ones read from a secondary source.
