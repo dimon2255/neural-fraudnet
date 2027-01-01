@@ -101,9 +101,12 @@ def test_the_order_of_the_rows_does_not_matter():
     )
 
 
-@pytest.mark.parametrize("fraud_rate", [0.5, 0.05, 0.005])
-def test_a_random_ranking_scores_about_a_half_whatever_the_fraud_rate(fraud_rate):
-    labels, scores = ranking(seed=4, rows=40_000, fraud_rate=fraud_rate, lift=0.0)
+# The rows are fewer where the frauds are many. Comparing every fraud with every
+# genuine row makes a table of frauds times genuine rows, and at a fraud rate of a
+# half 40,000 rows gave a table of 20,000 by 20,000: over 6 GB of memory for one test.
+@pytest.mark.parametrize(("fraud_rate", "rows"), [(0.5, 4_000), (0.05, 12_000), (0.005, 40_000)])
+def test_a_random_ranking_scores_about_a_half_whatever_the_fraud_rate(fraud_rate, rows):
+    labels, scores = ranking(seed=4, rows=rows, fraud_rate=fraud_rate, lift=0.0)
 
     assert roc_auc(labels, scores) == pytest.approx(0.5, abs=0.06)
     # Average precision is different: for a random ranking it is about the fraud rate.

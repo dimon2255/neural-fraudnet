@@ -14,7 +14,8 @@ Each run writes three files to its run folder: `metrics.json`, `model.pt`
 order to continue). The same seed gives the same run.
 
 Only the training and validation parts of the data are used here. The test
-part is held back until the evaluation milestone.
+part is split off and only its row count is read, so that the choices made
+while training cannot be tuned to it.
 """
 
 from __future__ import annotations

@@ -5,9 +5,9 @@ the code is about what a framework adds on top: a choice of device and
 precision, layers that behave differently in training and in evaluation, and
 checkpoints that let a run be resumed.
 
-This package and the `fraudnet.train_torch` script are the only places that
-import PyTorch. The engine, the data code and `fraudnet.train_engine` run
-without it. See docs/adr/004.
+This package and the `fraudnet.train_torch` and `fraudnet.score_torch`
+scripts are the only places that import PyTorch. The engine, the data code
+and `fraudnet.train_engine` run without it. See docs/adr/004.
 """
 
 from .model import Dropout, TorchMLP, copy_engine_weights

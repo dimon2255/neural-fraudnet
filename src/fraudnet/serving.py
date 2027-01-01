@@ -158,7 +158,8 @@ class Scorer:
 
         Each row is scored from its own values and the numbers saved with the
         model. Nothing is computed across the rows of a request, so a
-        transaction gets the same score alone as among others.
+        transaction gets the same score alone as among others, to within
+        rounding.
 
         `explain` adds how far each feature pushed each raw score (exercise 9).
 

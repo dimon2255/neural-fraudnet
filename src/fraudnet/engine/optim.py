@@ -36,7 +36,7 @@ class SGD(Optimizer):
         self.velocity = [np.zeros_like(p.data) for p in self.params]
 
     def step(self) -> None:
-        for i, p in enumerate(self.params):  # noqa: B007 (`i` is for exercise 2)
+        for i, p in enumerate(self.params):
             if p.grad is None:
                 continue
             if self.momentum != 0.0:

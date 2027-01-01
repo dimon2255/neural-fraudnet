@@ -2,7 +2,7 @@
 
 Card fraud detection with a neural network built twice: once from scratch in NumPy, to show how training works underneath a framework, and once in PyTorch, to train it properly on real data.
 
-> **Status: work in progress.** Milestones 1 to 4 are done: the from-scratch engine is built and tested, it trains on real card transactions, a PyTorch implementation of the same network follows it through a whole training run, weight for weight, and the models have been evaluated against a tree baseline, with calibration and decisions priced in money. **The held-out test set was scored once, on 2026-12-29, under a plan written down beforehand.** Its figures are in the section "On the test set"; every other result below is a validation result. Milestone 5, packaging, is built: the from-scratch network answers over HTTP, and a [model card](MODEL_CARD.md) says what it is and is not fit for. Both of its exercises are written. Milestone 6, added on 2026-12-30, is the last pass before the repository is made public: a cleanup, a check of the whole from a fresh copy, and the publication itself. It has not started.
+> **Status: built.** The from-scratch engine is built and tested, it trains on real card transactions, a PyTorch implementation of the same network follows it through a whole training run, weight for weight, and the models have been evaluated against a tree baseline, with calibration and decisions priced in money. The from-scratch network answers over HTTP, and a [model card](MODEL_CARD.md) says what it is and is not fit for. **The held-out test set was scored once, on 2026-12-29, under a plan written down beforehand.** Its figures are in the section "On the test set"; every other result below is a validation result. This is a learning project and a demonstration: it cannot score a real payment, and the section "What you can reproduce" says what a reader can check for themselves.
 
 ## Why build it twice
 
@@ -23,7 +23,7 @@ Neural networks are not automatically the best tool for tabular data. Gradient-b
 
 The [ULB credit card fraud dataset](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud): 284,807 transactions by European cardholders over two days in September 2013, of which 492 (0.17%) are fraud. The file is not in this repository. A script downloads it and accepts it only if its checksum matches.
 
-The rows are split by time, not at random: the first 24 hours train the model, the next 12 hours are for validation, and the last 12 hours are a test set that stays untouched until the evaluation milestone. [ADR 003](docs/adr/003-dataset.md) gives the reasons, the alternatives and the limits of this dataset, of which the main one is that two days is a short history.
+The rows are split by time, not at random: the first 24 hours train the model, the next 12 hours are for validation, and the last 12 hours are a test set that stayed untouched until every choice had been frozen, and was then scored once, on 2026-12-29. [ADR 003](docs/adr/003-dataset.md) gives the reasons, the alternatives and the limits of this dataset, of which the main one is that two days is a short history.
 
 ## First result on real data
 
@@ -76,9 +76,9 @@ There were 96 frauds, and flagging nothing costs 12,396. The costs rest on two a
 - **The network does not beat a single linear layer**, here as before. The trees rank a little worse, by an amount that 96 frauds may not be enough to call real.
 - **Ranking well and giving honest probabilities are different things.** The linear layer ranks as well as the network and expects 16 times the frauds there were. A correction of two numbers, fitted on the validation set, brings its loss level with the network's.
 - **Once the cut is chosen by cost instead of fixed at 0.5, the three kinds of model cost nearly the same**, a little under half of what fraud costs unchecked.
-- **That figure is set by a few frauds no model sees.** Half the fraud money is in 16 of the 96 frauds, and those are ranked far down by every model. The trees are the cheapest because they catch one more of them.
+- **That figure is set by a few frauds the network does not see.** Half the fraud money is in 16 of the 96 frauds, the ones one network (PyTorch, seed 0) ranks below its 100 highest-scored transactions. The trees' cut reaches four of those 16, and one of the four, a fraud of 571.48, is their whole advantage in cost.
 
-Out of the box the tree library did not work on this data at all: with its default settings it scored 0.45. One regularisation setting fixes that. The search that found it and the full tables are in the [milestone 4 progress record](docs/PROGRESS-m4-evaluation.md).
+With its default settings the tree library did not work on this data: it scored 0.45 with its early stopping switched off, and 0.68 with one seed and 0.53 with another with it on. One regularisation setting fixes that. The search that found it and the full tables are in the [milestone 4 progress record](docs/PROGRESS-m4-evaluation.md).
 
 ### On the test set
 
@@ -96,7 +96,7 @@ There were 115 frauds in 92,576 rows, and flagging nothing costs 18,713 under th
 - **The network still does not beat a single linear layer.** Both score 0.80 on rows that no choice was made on.
 - **The trees are behind**, by 0.07, and the interval of that difference lies above zero for all fifteen other models. On validation the same comparison was too close to call.
 - **Every model scores lower than on validation**, and lower than the fall in the fraud rate alone predicted, though not by more than the intervals allow.
-- **One expectation was wrong.** The corrected probabilities were expected to count too many frauds on the test set. They count slightly too few.
+- **One expectation was wrong.** The corrected probabilities were expected to count too many frauds on the test set. For the networks and the linear layer they count too few, between 94 and 102 where there were 115, and for the trees 118.
 - **A rule that weighs each payment's amount did better than one fixed cut.** It was cheaper in 13 of the 15 network and linear runs and far steadier from seed to seed.
 
 The plan, the expectations and the full result are in the [milestone 4 progress record](docs/PROGRESS-m4-evaluation.md).
@@ -141,6 +141,101 @@ That is the answer of the engine's network of seed 0 to a made-up transaction wh
 
 The [model card](MODEL_CARD.md) gives the model's figures, each with the part it was measured on, and its limits. The decisions are in [ADR 006](docs/adr/006-scoring-api.md) and the evidence in the [milestone 5 progress record](docs/PROGRESS-m5-packaging.md).
 
+## Fifth result: watching it learn, through the API
+
+The from-scratch network does all its learning in one loop of eight lines, [`train_one_epoch`](src/fraudnet/training.py), shown here without its docstring and type hints:
+
+```python
+def train_one_epoch(model, optimizer, x, y, batch_size, rng, pos_weight=1.0):
+    total = 0.0
+    for x_batch, y_batch in iterate_minibatches(x, y, batch_size, rng):
+        optimizer.zero_grad()
+        loss = bce_with_logits(model(Tensor(x_batch)), y_batch, pos_weight=pos_weight)
+        loss.backward()  # backpropagation: how each weight moved the loss
+        optimizer.step()  # move every weight a little the other way
+        total += loss.item() * len(x_batch)
+    return total / len(x)
+```
+
+[`examples/watch_it_learn.py`](examples/watch_it_learn.py) calls it one epoch at a time. After every epoch it saves the network as it is, scores the validation set with it, chooses that epoch's own calibration and cut, serves the result, and sends the API three raw transactions: the smallest fraud of the validation set, its largest fraud, and its largest genuine payment.
+
+```text
+$ python examples/watch_it_learn.py --seed 5
+     train: 144,786 rows, 281 frauds
+validation:  47,445 rows,  96 frauds
+     test:  92,576 rows, held back and not used here
+seed 5, hidden layers [32, 16]
+watching three validation transactions, each sent to the API alone:
+  smallest fraud   amount       0.00  (a fraud)
+  largest fraud    amount   2,125.87  (a fraud)
+  largest genuine  amount  18,910.00  (genuine)
+                          | smallest fraud        | largest fraud         | largest genuine
+epoch  train loss  val AP | probability cut  rule | probability cut  rule | probability cut  rule
+    1     0.13546  0.5451 |     0.00001 pass pass |     0.00118 pass pass |     0.00000 pass pass
+    2     0.00846  0.6736 |     0.00000 pass pass |     0.00001 pass pass |     0.00000 pass pass
+    3     0.00546  0.6980 |     0.00000 pass pass |     0.00000 pass pass |     0.00000 pass pass
+    4     0.00462  0.7464 |     0.00000 pass pass |     0.00000 pass pass |     0.00000 pass pass
+    5     0.00421  0.7854 |     0.00001 pass pass |     0.00001 pass pass |     0.00000 pass pass
+    6     0.00392  0.8132 |     0.00268 pass pass |     0.00003 pass pass |     0.00000 pass pass
+    7     0.00378  0.8284 |     0.01716 pass pass |     0.00006 pass pass |     0.00000 pass pass
+    8     0.00365  0.8400 |     0.07829 pass pass |     0.00007 pass pass |     0.00000 pass pass
+    9     0.00354  0.8430 |     0.09576 pass pass |     0.00006 pass pass |     0.00000 pass pass
+   10     0.00353  0.8536 |     0.68407 flag flag |     0.00008 pass pass |     0.00000 pass pass
+   11     0.00348  0.8597 |     0.94929 flag flag |     0.00008 pass pass |     0.00000 pass pass
+   12     0.00339  0.8507 |     0.57011 flag flag |     0.00015 pass pass |     0.00000 pass pass
+   13     0.00344  0.8593 |     0.98797 flag flag |     0.00026 pass pass |     0.00000 pass pass
+   14     0.00344  0.8583 |     0.98072 flag flag |     0.00005 pass pass |     0.00000 pass pass
+   15     0.00340  0.8606 |     0.98549 flag flag |     0.00004 pass pass |     0.00000 pass pass
+   16     0.00343  0.8535 |     0.99086 flag flag |     0.00026 pass pass |     0.00000 pass pass
+   17     0.00350  0.8569 |     0.96502 flag flag |     0.00005 pass pass |     0.00000 pass pass
+   18     0.00347  0.8574 |     0.95339 flag flag |     0.00001 pass pass |     0.00000 pass pass
+   19     0.00353  0.8590 |     0.95552 flag flag |     0.00012 pass pass |     0.00000 pass pass
+   20     0.00354  0.8615 |     0.94913 flag flag |     0.00008 pass pass |     0.00000 pass pass
+20 epochs in 6.0 seconds; each one is a run that can be served, under runs\watch
+cut: the single cut chosen on validation. rule: the expected-cost rule, which rests
+on two assumed prices (10 for a false alarm, the amount plus 20 for a missed fraud).
+```
+
+The script ends by printing the API's whole answer about the smallest fraud, after the first epoch and after the last:
+
+```json
+{
+  "model_sha256": "71b3e70e97f7f10a78e2a09787b3d4e8b890c8b00d201b57f2bb1e72bc93d561",
+  "results": [
+    {
+      "logit": -52.1183263850433,
+      "probability": 1.4573409636342224e-05,
+      "flagged": {"cheapest_cut": false, "expected_cost_rule": false}
+    }
+  ]
+}
+```
+
+```json
+{
+  "model_sha256": "26ea728ad677edf5f2eafe0ab8b559ccb9db8052a3ec7ad31d9a5bac89954000",
+  "results": [
+    {
+      "logit": 1.9271319154085123,
+      "probability": 0.9491313335273219,
+      "flagged": {"cheapest_cut": true, "expected_cost_rule": true}
+    }
+  ]
+}
+```
+
+Every figure here is a validation figure, and the two decisions rest on the two assumed prices.
+
+- **A fraud is learnt while you watch.** The smallest fraud, a payment of 0.00, gets a probability of 0.00001 after one epoch and 0.95 after twenty. Both decision rules flag it from the tenth epoch on.
+- **The largest fraud is never seen.** It never gets a probability above 0.002. That is the finding of milestone 4 in one row: the money is in frauds the model does not find.
+- **The largest genuine payment is never flagged**, by either rule. The expected-cost rule weighs the amount, and under the two assumed prices it would stop a payment of 18,910.00 at a probability above 0.0005. The network never gave it more than 0.000001.
+- **Every line is a complete model.** The script leaves twenty run folders, each with that epoch's network, its own calibration and its own cut. `python -m fraudnet.serve --run-dir runs/watch/epoch-01` serves the network as it was after one epoch.
+- **The loop in the example is the loop of `train_engine`, to the byte.** With the default seed, 0, the twentieth epoch wrote a model file with the same SHA-256 as the seed 0 run of milestone 4, and the project stopped the example there: that model's test set was scored on 2026-12-29, so its choices may not be made a second time, in any folder. That is why the output above is from seed 5, which was run once and is shown as it came out. A copy of the repository that has never scored its test set runs to the end with the default seed.
+- **The three rows are picked by amount, and the pick was changed once.** The first choice had the first fraud in the file's order in place of the smallest. With seed 0 it showed three rows on which nothing ever happens, because that fraud is also one the network never finds.
+- **The smallest fraud is one of seven, and not a typical one.** Seven frauds of the validation set have an amount of 0.00, and the one watched is the first of them in the file. Five of the other six are flagged by the single cut after the first epoch already, and by the expected-cost rule after the second or third. The row shows that a fraud can be learnt late. It does not show how quickly a fraud of this kind is usually found.
+
+The API is asked inside the script's own process, through FastAPI's test client: the checks, the handlers and the JSON of the service, with no port opened. The tests compare each epoch's folder with what `train_engine --epochs N` writes, weight for weight. The details are in the [milestone 6 progress record](docs/PROGRESS-m6-release.md).
+
 ## Quick start
 
 ```bash
@@ -150,13 +245,15 @@ pip install -e ".[dev]"
 pytest
 ```
 
+Python 3.11 or newer is needed.
+
 The engine, the data code, the evaluation, the scoring core of the service and their tests need only NumPy. Everything that touches PyTorch, scikit-learn or FastAPI is skipped without it. Install the PyTorch build that matches your machine from [pytorch.org](https://pytorch.org/get-started/locally/), for example:
 
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cu126   # NVIDIA GPU, CUDA 12.6
 pip install torch --index-url https://download.pytorch.org/whl/cpu     # no GPU
 pip install -e ".[trees]"                                              # scikit-learn, for the tree baseline
-pip install -e ".[api]"                                                # FastAPI and uvicorn, for the scoring service; needs Python 3.11 or newer
+pip install -e ".[api]"                                                # FastAPI and uvicorn, for the scoring service
 ```
 
 To train on the real data:
@@ -170,7 +267,7 @@ python -m fraudnet.train_torch --resume # continue a run that was interrupted
 python -m fraudnet.pytorch.parity       # train both side by side and print how far apart they end: about 15 seconds
 ```
 
-Each run prints one line per epoch and writes its measurements and its model to a folder under `runs/`. The same `--seed` gives the same run. The times are for the whole command on the laptop described in the [milestone 3 progress record](docs/PROGRESS-m3-pytorch-model.md), and include reading the 151 MB file and, for the last two, starting PyTorch.
+Each training run prints one line per epoch and writes its measurements and its model to a folder under `runs/`. The same `--seed` gives the same run. The times are for the whole command on the laptop described in the [milestone 3 progress record](docs/PROGRESS-m3-pytorch-model.md), and include reading the 151 MB file and, for the last two, starting PyTorch.
 
 To evaluate what was trained:
 
@@ -191,6 +288,23 @@ python -m fraudnet.serve                # serves runs/engine on http://127.0.0.1
 ```
 
 The service needs a run of `train_engine` that has been scored and evaluated, because it answers with the calibration and the cut that `evaluate` chose. Open http://127.0.0.1:8000/docs in a browser for a description of every address and a form to try them. `--explain` and `--drift` switch on the two features that were left as exercises 9 and 10. Both are written.
+
+To watch the network learn, with the API asked after every epoch:
+
+```bash
+python examples/watch_it_learn.py       # 20 epochs, each saved, scored, evaluated and served: about 10 seconds
+```
+
+It needs the dataset and the `api` extra, and is described under "Fifth result" above.
+
+## What you can reproduce
+
+- **What was measured on the training and validation sets.** The tables give means over seeds 0 to 4, and a seed reproduces a run exactly: the commands above train, score and evaluate one seed, and `--seed` and `--run-dir` give the others. Two checks have no command of their own, the 47,445 transactions sent through the service and the count of the 16 frauds; the progress records of milestones 5 and 4 say how each was made. The figures in this README came from one laptop. In a fresh clone on that laptop, with newer versions of NumPy and PyTorch, the engine's model of seed 0 came out the same file, byte for byte, and the service gave the answer printed above to the last digit. Another processor was not tried, and the last digits of a floating-point result can differ there.
+- **The agreement between the two implementations.** `python -m fraudnet.pytorch.parity` trains both side by side and prints how far apart they end.
+- **The tests**, with no dataset and no graphics processor: `pytest` builds small files in the dataset's format.
+- **Not the test-set figures as they stand here.** The one measurement on the test set was made once, on the author's copy, and its log is a file beside the author's dataset, copied into the [milestone 4 progress record](docs/PROGRESS-m4-evaluation.md). The code lets you score the test set of your own copy (`--part test`, after the validation set has been evaluated), and it will write a log of your own. That is an opening of your own: it can be compared with the figures here, and it does not repeat them as a fresh measurement would, because the figures are now known.
+
+The project asks for Python 3.11 or newer. Continuous integration runs the tests that need NumPy alone, and those of the API, on 3.11, 3.12, 3.13 and 3.14, on every pull request and every push to `main`. The tests that need PyTorch or scikit-learn run on 3.12 only. The [milestone 6 progress record](docs/PROGRESS-m6-release.md) says what was tried where.
 
 ## The engine in a few lines
 
@@ -239,6 +353,7 @@ Where to read:
 | [`src/fraudnet/serve.py`](src/fraudnet/serve.py) | A web layer that only checks what comes in and shapes what goes out |
 | [`src/fraudnet/explain.py`](src/fraudnet/explain.py) | Asking a network which inputs moved a score (exercise 9) |
 | [`src/fraudnet/monitoring.py`](src/fraudnet/monitoring.py) | Noticing that the data has moved since the model was measured (exercise 10) |
+| [`examples/watch_it_learn.py`](examples/watch_it_learn.py) | The whole chain on one screen: train an epoch, save, score, evaluate, serve, ask |
 
 ## Roadmap
 
@@ -249,11 +364,15 @@ Where to read:
 | 3 | PyTorch model: parity with the engine, then proper training | Done |
 | 4 | Evaluation: tree baseline, precision-recall, cost-based threshold, calibration | Done; the test set was scored once, on 2026-12-29 |
 | 5 | Packaging: continuous integration, a scoring API, a model card | Built on 2026-12-29; both exercises were written on 2026-12-31 |
-| 6 | Release: a final cleanup, a validation of the whole from a fresh clone, and making the repository public | Planned on 2026-12-30; not started |
+| 6 | Release: a licence, a final cleanup, a validation of the whole from a fresh clone, and making the repository public | Prepared on 2027-01-01. Making it public is a step only its author takes |
 
-What milestone 6 is proposed to hold is listed under "Next" in the [milestone 5 progress record](docs/PROGRESS-m5-packaging.md).
+Each milestone has a progress record under [`docs/`](docs/), with its results, the commands that were run, what the tests establish and what they do not, and what an independent review found. Design decisions are recorded in [`docs/adr/`](docs/adr/).
 
-Design decisions are recorded in [`docs/adr/`](docs/adr/).
+## Licence
+
+The code and the documents of this repository are under the [MIT licence](LICENSE): use them, copy them and change them, and keep the copyright notice.
+
+The dataset is not part of this repository and is not covered by that licence. It has its own terms, given below.
 
 ## Data attribution
 

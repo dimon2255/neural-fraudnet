@@ -11,18 +11,18 @@ Two commitments from [ADR 001](docs/adr/001-build-the-network-twice.md) shape ev
 - The engine's correctness rests on tests (numerical gradients and PyTorch parity), not on inspection. Since milestone 3 that includes whole training runs: the two implementations are trained side by side and must agree.
 - Results are reported as they come out, including when the network loses to a simpler model, or when the framework turns out slower than the from-scratch code. The docs say such things plainly.
 
-Milestones: 1 engine (done), 2 real data and first training (done), 3 PyTorch model (done), 4 evaluation (done: measured on the validation part, and once on the held-back test part on 2026-12-29), 5 packaging (built on 2026-12-29: a scoring API and a model card; both of its exercises are written), 6 release (planned on 2026-12-30 and not started: a final cleanup, a validation of the whole from a fresh clone, and making the repository public, a step only its author takes). The README has the roadmap; `docs/PROGRESS-m<N>-<slug>.md` has each milestone's state, and until milestone 6 starts its proposed content is under "Next" in the milestone 5 record.
+Milestones: 1 engine (done), 2 real data and first training (done), 3 PyTorch model (done), 4 evaluation (done: measured on the validation part, and once on the held-back test part on 2026-12-29), 5 packaging (built on 2026-12-29: a scoring API and a model card; both of its exercises are written), 6 release (prepared on 2027-01-01: an MIT licence, a cleanup, an example that trains one epoch at a time and asks the API after each, and a validation from a fresh clone; making the repository public is a step only its author takes). The README has the roadmap; `docs/PROGRESS-m<N>-<slug>.md` has each milestone's state.
 
 ## Commands
 
-Assumes the virtual environment is active. Otherwise call its interpreter directly: `.venv\Scripts\python.exe` on Windows, `.venv/bin/python` elsewhere.
+Python 3.11 or newer. Assumes the virtual environment is active. Otherwise call its interpreter directly: `.venv\Scripts\python.exe` on Windows, `.venv/bin/python` elsewhere.
 
 ```bash
 pip install -e ".[dev]"        # numpy, pytest, ruff. PyTorch is installed separately; see the README
 pip install -e ".[trees]"      # scikit-learn, for the tree baseline and as a reference in the tests
-pip install -e ".[api]"        # FastAPI, uvicorn and httpx2, for the scoring API and its tests; needs Python 3.11 or newer
+pip install -e ".[api]"        # FastAPI, uvicorn and httpx2, for the scoring API, its tests and the example
 
-python -m pytest -q                                                  # everything, about 45 seconds
+python -m pytest -q                                                  # everything, one to three minutes
 python -m pytest tests/test_metrics.py::test_a_hand_worked_ranking   # one test
 python -m pytest tests/data -k scaler                                # by keyword
 python -m pytest tests/pytorch                                       # the PyTorch side only
@@ -42,9 +42,10 @@ python -m fraudnet.score_engine        # score the validation part with a run's 
 python -m fraudnet.score_torch         # the same for a PyTorch run, and score_trees for the tree baseline
 python -m fraudnet.evaluate runs/engine runs/torch runs/trees   # measure scored runs; writes evaluation.json to each
 python -m fraudnet.serve               # serve an evaluated engine run on http://127.0.0.1:8000; /docs describes the API
+python examples/watch_it_learn.py      # train one epoch at a time and ask the API after each; writes runs/watch/epoch-NN
 ```
 
-Both training scripts take `--seed`, `--epochs`, `--batch-size`, `--lr`, `--weight-decay`, `--pos-weight` (a number or `balanced`), `--hidden` (layer sizes), `--run-dir`, `--time-of-day` and `--patience`. `train_torch` adds `--device` (`cpu` or `cuda`), `--float64`, `--resume`, and the two exercise switches `--dropout` and `--schedule`. `parity` takes the shared flags. `train_trees` takes `--trees`, `--learning-rate`, `--leaves`, `--l2` and `--min-leaf-rows`, and has no seed because nothing in it is random. The three scoring scripts take `--run-dir`, `--part` and `--data`. `evaluate` takes run folders, the two assumed costs (`--false-alarm-cost`, `--missed-fraud-fee`), `--baseline`, the two exercise switches `--roc-auc` and `--bootstrap` (with `--seed`), and `--test`, which takes no other flag. `serve` takes `--run-dir`, `--host`, `--port`, and the two exercise switches `--explain` and `--drift`.
+Both training scripts take `--seed`, `--epochs`, `--batch-size`, `--lr`, `--weight-decay`, `--pos-weight` (a number or `balanced`), `--hidden` (layer sizes), `--run-dir`, `--time-of-day` and `--patience`. `train_torch` adds `--device` (`cpu` or `cuda`), `--float64`, `--resume`, and the two exercise switches `--dropout` and `--schedule`. `parity` takes the shared flags. `train_trees` takes `--trees`, `--learning-rate`, `--leaves`, `--l2` and `--min-leaf-rows`, and has no seed because nothing in it is random. The three scoring scripts take `--run-dir`, `--part` and `--data`. `evaluate` takes run folders, the two assumed costs (`--false-alarm-cost`, `--missed-fraud-fee`), `--baseline`, the two exercise switches `--roc-auc` and `--bootstrap` (with `--seed`), and `--test`, which takes no other flag. `serve` takes `--run-dir`, `--host`, `--port`, and the two exercise switches `--explain` and `--drift`. `examples/watch_it_learn.py` takes the shared training flags and refuses `--patience`.
 
 ## Architecture
 
@@ -93,6 +94,13 @@ Six groups of modules under `src/fraudnet/`, with five rules about who may impor
 - `explain.py` (exercise 9, behind `--explain`) and `monitoring.py` (exercise 10 and `ScoreMonitor`, behind `--drift`). With a switch on and its exercise unwritten, the API answers 501 for that feature and goes on scoring.
 - `MODEL_CARD.md` at the top of the repository describes the served model. Its figures come from the milestone 4 progress record and from the saved evaluation files of one run, each labelled with its part.
 
+**`examples/` (milestone 6): outside the package.** Decisions are in [ADR 007](docs/adr/007-release.md).
+
+- `examples/watch_it_learn.py` calls `train_one_epoch` in a loop of its own. After every epoch it saves the network as a run (`runs/watch/epoch-NN`), scores the validation part, evaluates it, opens the run as the service does and asks the web layer about three validation transactions, picked by amount: the smallest fraud, the largest fraud and the largest genuine payment, the first in the file where amounts are equal.
+- It is not under `src/fraudnet/` because it imports `serve.py`, which nothing in the package may do. It asks the API through FastAPI's test client, inside its own process.
+- It has no step of its own. It calls `save_model`, `summarise`, `score_engine.main`, `evaluate_validation` and `Scorer.from_run`, the functions the scripts call.
+- With the default seed, on a machine whose log lists the seed 0 model of milestone 4, the project stops the example at epoch 20: that epoch's model file is that model, byte for byte, and its choices are frozen. The refusal is right. Use another seed; never work around it.
+
 **Glue.** `training.py` holds the engine's epoch loop (`train_one_epoch`, `evaluate`, `fit`) and the stopping rule. `metrics.py` holds average precision, confusion counts and `roc_auc` (exercise 7). `runs.py` holds what the training scripts share: the common flags, the class-weight setting, and the summary written to `metrics.json`. `train_engine.py` and `train_torch.py` are the two network scripts; they differ only where the implementations differ. `train_trees.py` trains the tree baseline, scikit-learn's `HistGradientBoostingClassifier` with early stopping off and `l2_regularization=1` (without that penalty the model breaks down on this data). `scoring.py` holds what the three scoring scripts share, including the guard on the test part; `score_engine.py`, `score_torch.py` and `score_trees.py` each add only how their kind of model is opened. `evaluate.py` is the script that turns scores into `evaluation.json` and a printed report.
 
 ## Rules the code and tests enforce
@@ -115,12 +123,13 @@ Each of these has a test that fails if it is broken. Keep them true.
 - **A run is served only with an evaluation written for exactly its model.** `Scorer.from_run` compares the SHA-256 of the model file with the one `evaluation.json` names, and also refuses a run whose list of features is not the one the code builds now.
 - **The service never reads the dataset**, so it cannot touch the test part. One test serves a run with its dataset file deleted, and another records every file that is opened while a run is opened and scored: the run's own three files and nothing else, with the dataset and the log beside it in place.
 - **A request that fails the project's checks is refused with a 422 that does not repeat the value sent.** FastAPI's own refusal echoes the value, and fails while being written when the value is NaN or infinity; `serve.py` replaces it. A body that cannot be read as JSON at all (bytes that are not text, a number of thousands of digits, brackets nested without end) is answered by FastAPI itself with a 400 before those checks are reached. No bad request may end in a 500.
+- **The example trains the network `train_engine` trains.** After N epochs `examples/watch_it_learn.py` must hold the weights, and write the summary, that `train_engine --epochs N` writes with the same flags, and each epoch's answers must be those of that epoch's own run. A change to one loop and not the other fails `tests/test_watch_it_learn.py`.
 - **A tree model is saved with `pickle` and opened only if it is the file the run wrote.** `train_trees` records the SHA-256 of `model.pkl` in `metrics.json`, and `load_model` refuses a file that differs, before opening it.
 - **The cost figures rest on two assumed numbers**, the defaults of `Costs`: 10 for a false alarm and the amount plus 20 for a missed fraud. Any figure that depends on them has to say so.
 
 ## Exercises: leave them unwritten
 
-Each milestone deliberately leaves two small functions for the repository's author to write. They are stubs that raise `NotImplementedError`, with a docstring that starts `EXERCISE N`, and their tests carry an `xfail` marker.
+Each milestone deliberately leaves two small functions for the repository's author to write. Each starts as a stub that raises `NotImplementedError`, with a docstring that starts `EXERCISE N`, and tests that carry an `xfail` marker until it is written.
 
 - Do not implement an exercise, and do not treat its `NotImplementedError` or its `xfail` tests as defects.
 - When asked for help with one, give a hint or point at the bug. Do not write the solution.
@@ -133,13 +142,13 @@ The open exercises are listed under Open items in the newest `docs/PROGRESS-m<N>
 
 - **No test may need the real dataset or the network.** `tests/conftest.py` provides `make_transactions`, `write_csv` and `csv_file`, which build a small file in the real format, and `seal`, which replaces one part of the prepared data with a stand-in that fails when its rows are read. Downloads are tested with `file://` URLs and a scripted replacement for `_fetch`.
 - `tests/data/test_real_file.py` checks the facts stated in ADR 003 against the real file and is skipped when `data/creditcard.csv` is absent, as is the one real-file test in `tests/pytorch/test_training_parity.py`.
-- Everything under `tests/pytorch/`, and `tests/engine/test_torch_parity.py`, is skipped when PyTorch is not installed. Each of those files calls `pytest.importorskip("torch")` before it imports code that needs PyTorch, which is why ruff's rule E402 is switched off for `tests/pytorch/` in `pyproject.toml`. Tests that need a graphics processor skip themselves without one. `tests/test_train_trees.py` and `tests/evaluation/test_sklearn_reference.py` are skipped when scikit-learn is not installed; they call `pytest.importorskip("sklearn")` as a bare statement, which ruff accepts ahead of imports. `tests/test_serve.py` is skipped in the same way when FastAPI or `httpx2` (which its test client runs on) is not installed. The tests of the scoring core, the monitor and the two exercises need neither.
+- Everything under `tests/pytorch/`, and `tests/engine/test_torch_parity.py`, is skipped when PyTorch is not installed. Each of those files calls `pytest.importorskip("torch")` before it imports code that needs PyTorch, which is why ruff's rule E402 is switched off for `tests/pytorch/` in `pyproject.toml`. Tests that need a graphics processor skip themselves without one. `tests/test_train_trees.py` and `tests/evaluation/test_sklearn_reference.py` are skipped when scikit-learn is not installed; they call `pytest.importorskip("sklearn")` as a bare statement, which ruff accepts ahead of imports. `tests/test_serve.py` and `tests/test_watch_it_learn.py` are skipped in the same way when FastAPI or `httpx2` (which its test client runs on) is not installed. The second loads the example from its file, because `examples/` is not a package. The tests of the scoring core, the monitor and the two exercises need neither.
 - **The evaluation code is held against scikit-learn**, as the engine is held against PyTorch: where scikit-learn has the same measure, `tests/evaluation/test_sklearn_reference.py` demands agreement.
-- **CI runs the suite three times** (`.github/workflows/ci.yml`, on every pull request and every push to `main`): once with only what `pyproject.toml` lists, together with `ruff check` and `ruff format --check`; once with the CPU build of PyTorch and scikit-learn added; and once with the `api` extra and neither of those, so the API's tests run and the service is shown to need neither. The runners have neither the dataset nor a graphics processor, so the tests that need one are skipped there and run only on a machine that has it.
+- **CI has three jobs** (`.github/workflows/ci.yml`, on every pull request and every push to `main`): one with NumPy and the `dev` extra alone, together with `ruff check` and `ruff format --check`; one with the CPU build of PyTorch and scikit-learn added; and one with the `api` extra and neither of those, so the tests of the API and of the example run and the service is shown to need neither. The first and the third run once for each Python version the project claims, 3.11 to 3.14; the second runs on 3.12 only. A version is claimed in `pyproject.toml` only while CI tries it. The runners have neither the dataset nor a graphics processor, so the tests that need one are skipped there and run only on a machine that has it.
 - The test folders have no `__init__.py`, so **every test file name must be unique across folders**. Two files with the same name break collection.
 - A new `Tensor` operation needs an entry in `CASES` in `tests/engine/test_ops_gradcheck.py`, which checks its forward value against plain NumPy and its backward function against a numerical gradient.
 - **A test of the API that sends NaN or infinity writes the body itself** (`content=json.dumps(body)`), so the words reach the service as a caller's would.
-- Write tests that would fail against a plausibly broken implementation. Reviews of both milestones found tests that passed against planted bugs, such as an assertion that read back a constant the code had just written. Prefer recomputing the expected value independently, for example from the reloaded model.
+- Write tests that would fail against a plausibly broken implementation. Reviews of every milestone found tests that passed against planted bugs, such as an assertion that read back a constant the code had just written. Prefer recomputing the expected value independently, for example from the reloaded model.
 
 ## Documentation
 

@@ -13,6 +13,7 @@ reads exactly the same bytes.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import http.client
 import shutil
@@ -150,7 +151,11 @@ def load_transactions(path: Path = DEFAULT_PATH) -> Transactions:
     )
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
+    # The command takes no flag. The parser is here so that `--help`, or a flag
+    # typed by mistake, gets an answer in words and not a download of 151 MB.
+    description = "Download the ULB credit card fraud dataset (151 MB) and verify its SHA-256."
+    argparse.ArgumentParser(description=description).parse_args(argv)
     path = download()
     transactions = load_transactions(path)
     frauds = int(transactions.is_fraud.sum())

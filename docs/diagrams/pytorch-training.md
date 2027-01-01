@@ -4,7 +4,7 @@ Milestone 3. The decisions behind these pictures are in [ADR 004](../adr/004-pyt
 
 ## The parity check
 
-Two networks, two training loops, one comparison. Everything above the dashed line is shared, so that any difference below it can only come from the implementations.
+Two networks, two training loops, one comparison. The starting weights, the batches, the 64-bit arithmetic and the optimiser settings are the same on both sides, so that any difference in the comparison can only come from the implementations.
 
 ```mermaid
 flowchart TD
@@ -75,7 +75,7 @@ A run that is resumed has to come out exactly as if it had never stopped. Each r
 
 ## What depends on what
 
-Solid arrows are imports inside the repository. Everything in the shaded box imports PyTorch; nothing outside it does.
+Solid arrows are imports inside the repository. The picture shows training only. Everything in the shaded box imports PyTorch, and nothing else in the picture does. One module that is not drawn imports it too: `score_torch.py`, which milestone 4 added to score a trained model.
 
 ```mermaid
 flowchart TD

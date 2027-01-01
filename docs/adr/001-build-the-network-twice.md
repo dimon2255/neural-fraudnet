@@ -23,6 +23,6 @@ The problem itself had to be one where the modelling decisions matter more than 
 ## Consequences
 
 - The engine only needs the operations a tabular network uses, so it stays small enough to read in one sitting.
-- Fraud is rare, so accuracy cannot be the headline measure. The evaluation has to cover precision and recall, a threshold chosen from costs, and a split by time. That work is planned for milestone 4.
+- Fraud is rare, so accuracy cannot be the headline measure. The evaluation has to cover precision and recall, a threshold chosen from costs, and a split by time. That work is planned for milestone 4. (It is done. The split by time came with milestone 2, and milestone 4 did the rest: see the [milestone 4 progress record](../PROGRESS-m4-evaluation.md).)
 - The neural network may lose to the tree baseline on this kind of data. That result would be reported, not hidden; the purpose of the project is to show the method, not to claim a record.
 - Two implementations mean two code paths to keep in agreement. The parity tests carry that cost.

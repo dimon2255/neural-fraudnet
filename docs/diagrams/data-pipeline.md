@@ -30,7 +30,7 @@ Three things in this picture guard against measuring a model on information it s
 
 1. The split is made on time, so every training row is earlier than every validation row, and every validation row is earlier than every test row.
 2. Only the training part feeds the scaler. The validation and test parts are transformed with it and never change it.
-3. Nothing reads the scaled test part. It exists so that milestone 4 can take one measurement that no earlier choice was tuned to.
+3. Training does not use the scaled test part: the training scripts read only its row count. It exists so that milestone 4 could take one measurement that no earlier choice was tuned to. That was done on 2026-12-29, when sixteen models were each scored on it once, through `scoring.py`.
 
 ## One epoch
 
@@ -50,6 +50,7 @@ One batch is one turn of the training loop from milestone 1. An epoch is that lo
 ```mermaid
 flowchart TD
     script["train_engine.py<br/>the command-line script"]
+    runs["runs.py<br/>shared flags, loading the data, metrics.json"]
     training["training.py<br/>epochs, evaluate, fit"]
     metrics["metrics.py<br/>average precision, confusion counts"]
     pipeline["data/pipeline.py<br/>prepare"]
@@ -59,11 +60,16 @@ flowchart TD
     batches["data/batches.py<br/>mini-batches"]
     engine["engine/<br/>milestone 1, unchanged"]
 
+    script --> runs
     script --> training
     script --> pipeline
-    script --> creditcard
+    script --> preprocess
     script --> metrics
     script --> engine
+    runs --> training
+    runs --> pipeline
+    runs --> creditcard
+    runs --> metrics
     training --> batches
     training --> metrics
     training --> engine
@@ -73,4 +79,4 @@ flowchart TD
     preprocess --> creditcard
 ```
 
-The engine does not know about the data, and the data code does not know about the engine. Only `training.py` and the script bring them together.
+The engine does not know about the data, and the data code does not know about the engine. In this picture only `training.py` and the script import both. Two modules that are not drawn do so as well: `score_engine.py` and `pytorch/parity.py`.

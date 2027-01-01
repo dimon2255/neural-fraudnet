@@ -34,7 +34,7 @@ flowchart TD
     BF --> ST["Standardizer.transform<br/>the scaler saved with the model,<br/>never fitted here"]
     ST --> NET["the engine's network<br/>one logit"]
     NET --> CAL["PlattScaling<br/>slope * logit + intercept,<br/>then the probability"]
-    NET --> CUT["logit >= the frozen cut?"]
+    NET --> CUT["does the logit reach<br/>the frozen cut,<br/>allowing for rounding?"]
     CAL --> RULE["expected_cost_rule<br/>p * (amount + fee) ><br/>(1 - p) * false-alarm cost?"]
     CUT --> ANS["The answer, per transaction:<br/>logit, probability,<br/>and both flags"]
     RULE --> ANS
@@ -51,10 +51,15 @@ flowchart LR
     SERVE --> MON["monitoring.py<br/>exercise 10"]
     SERVING --> EXP["explain.py<br/>exercise 9"]
     SERVING --> SE["score_engine.py"]
+    SERVING --> SCORING["scoring.py<br/>the files of a run folder"]
     SERVING --> DATA["data/<br/>build_features, Standardizer"]
     SERVING --> EVAL["evaluation/<br/>Choices, probability,<br/>expected_cost_rule"]
     MON --> EVAL
     SE --> ENGINE["engine/"]
+    SE --> SCORING
+    SE --> DATA
+    SCORING --> DATA
+    SCORING --> EVAL
 ```
 
 Nothing imports `serve.py`, and nothing but `serve.py` imports the web framework. Everything else in the picture runs with NumPy alone.

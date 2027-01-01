@@ -6,6 +6,7 @@ import http.client
 import numpy as np
 import pytest
 
+from fraudnet.data import creditcard
 from fraudnet.data.creditcard import COLUMNS, download, load_transactions, sha256_of
 
 # ------------------------------------------------------------------- loading
@@ -232,3 +233,33 @@ def test_an_interrupted_download_leaves_nothing_where_the_dataset_is_expected(
 
     assert not target.exists()
     assert not target.with_name("creditcard.csv.part").exists()
+
+
+# ------------------------------------------------------------------ the command
+
+
+@pytest.mark.parametrize(("flags", "code"), [(["--help"], 0), (["--hlep"], 2), (["now"], 2)])
+def test_a_flag_gets_an_answer_and_starts_no_download(monkeypatch, capsys, flags, code):
+    def refuse(*args, **kwargs):
+        raise AssertionError("a download was started")
+
+    monkeypatch.setattr(creditcard, "download", refuse)
+
+    with pytest.raises(SystemExit) as stopped:
+        creditcard.main(flags)
+
+    assert stopped.value.code == code
+    printed = capsys.readouterr()
+    assert "151 MB" in printed.out if code == 0 else "usage" in printed.err
+
+
+def test_the_command_downloads_verifies_and_summarises(monkeypatch, capsys, csv_file):
+    path, transactions = csv_file
+    monkeypatch.setattr(creditcard, "download", lambda: path)
+
+    creditcard.main([])
+
+    printed = capsys.readouterr().out
+    assert f"{path}: checksum verified" in printed
+    assert f"{len(transactions):,} transactions" in printed
+    assert f"{int(transactions.is_fraud.sum())} frauds" in printed

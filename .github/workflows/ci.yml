@@ -4,18 +4,25 @@ name: CI
 #
 # There are three jobs, because the project has three sets of dependencies:
 #
-#   without-pytorch  installs what pyproject.toml lists and nothing else. It holds the
-#                    rule that the engine, the data code, train_engine, the whole
-#                    evaluation and the scoring core of the API run with NumPy alone.
+#   without-pytorch  installs NumPy and the development tools (the `dev` extra) and
+#                    nothing else. It holds the rule that the engine, the data code,
+#                    train_engine, the whole evaluation and the scoring core of the
+#                    API run with NumPy alone.
 #                    The tests that need PyTorch, scikit-learn or FastAPI skip
 #                    themselves here.
 #   with-pytorch     adds the CPU build of PyTorch and scikit-learn, so the PyTorch
 #                    side, the parity tests between the two implementations, the tree
 #                    baseline and the comparison of the evaluation code with
 #                    scikit-learn run too.
-#   with-api         adds FastAPI and nothing else, so the tests of the scoring API
-#                    run, and run without PyTorch and scikit-learn: the service
-#                    needs neither.
+#   with-api         adds the `api` extra (FastAPI, uvicorn and the library the test
+#                    client runs on) and nothing else, so the tests of the scoring API
+#                    and of the example run, and run without PyTorch and scikit-learn:
+#                    the service needs neither.
+#
+# The first and the third job run once for every Python version the project claims to
+# work on, so that the claim is tried on every push. The second job stays on one
+# version: it is the project's own environment, and the PyTorch build is the slow part
+# to install.
 #
 # No job needs the dataset: the tests build small files in its format, and the few tests
 # that read the real file skip themselves when it is absent. Tests that need a graphics
@@ -37,9 +44,14 @@ concurrency:
 
 jobs:
   without-pytorch:
-    name: Lint, and tests with NumPy alone
+    name: Lint, and tests with NumPy alone (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      # One version failing says nothing about the others: let each finish.
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,7 +59,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: pyproject.toml
 
@@ -98,9 +110,13 @@ jobs:
         run: python -m pytest -q
 
   with-api:
-    name: Tests of the scoring API, with FastAPI and without PyTorch
+    name: Tests of the scoring API, with FastAPI and without PyTorch (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -108,7 +124,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: pyproject.toml
 

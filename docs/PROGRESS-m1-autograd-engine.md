@@ -37,7 +37,7 @@ What the passing tests establish:
 - `Tensor.tanh` returns the plain NumPy value for six inputs between -3 and 20, and its gradient equals a numerical gradient on a 3 by 4 input.
 - SGD with a momentum of 0.9 agrees with a hand-written reference after 10 consecutive steps, to a relative tolerance of 1e-12. Unlike plain SGD and Adam, the momentum branch is not compared with PyTorch.
 
-What they do not establish: anything about real transaction data, generalisation to unseen data, or speed. None of that has been measured yet.
+What they do not establish: anything about real transaction data, generalisation to unseen data, or speed. None of that has been measured yet. (True when this was written. Milestone 2 trained the engine on real transactions and measured it on later ones, milestone 3 compared its speed with PyTorch's, and milestone 4 measured it once on the held-back test part: see the records of [milestone 2](PROGRESS-m2-real-data.md), [milestone 3](PROGRESS-m3-pytorch-model.md) and [milestone 4](PROGRESS-m4-evaluation.md).)
 
 ## Review
 
