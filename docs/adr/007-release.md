@@ -47,7 +47,9 @@ An untrained network, "epoch 0", is not saved. A summary needs a training loss, 
 
 ### 4. The watched transactions are picked by amount alone
 
-The smallest fraud of the validation part, its largest fraud, and its largest genuine payment. The rules need no model, so no row is shown because of how some model scored it.
+The smallest fraud of the validation part, its largest fraud, and its largest genuine payment. The rules need no model, so the same rows are watched whatever is trained.
+
+Seven validation frauds share the smallest amount, 0.00, and the first in the file's order is taken. It is the slowest of the seven to be learnt: five of the other six are flagged after the first epoch. The README says so beside the output, so that the row is not read as typical.
 
 The rules themselves were chosen after looking at the validation part, and changed once: see the progress record. That is a choice made on validation, like every other choice in the project. The test part has no part in it.
 
@@ -59,9 +61,9 @@ The default seed of the example stays 0, as in every other script. On a copy of 
 
 ### 6. What is claimed about Python versions is what was tried
 
-`pyproject.toml` claims only versions on which the whole suite has passed, and continuous integration runs each claimed version on every push, so the claim cannot go stale unnoticed.
+`pyproject.toml` claims only versions on which the tests have passed: those that need NumPy alone and those of the API on every claimed version, those that need PyTorch or scikit-learn on 3.12 only. Continuous integration runs the same on every pull request and every push to `main`, so the claim cannot go stale unnoticed.
 
-The floor is raised from 3.10 to 3.11. On 3.10 one test of 572 fails. The fault is in the test, not in the service: it records every file the service opens by replacing `io.open`, and the `pathlib` of 3.10 does not open through it. The test could be repaired. It was not, because 3.10 reached the end of its life in October 2026 and the `api` extra cannot be installed on it, so the example and the service were never available there. What was tried on each version is in the progress record.
+The floor is raised from 3.10 to 3.11. Tried on 3.10 before the floor moved, one test of 572 failed, and the fault was in the test, not in the service: it records every file the service opens by replacing `io.open`, and the `pathlib` of 3.10 does not open through it. The test could have been repaired. It was not, because 3.10 reached the end of its life in October 2026 and the `api` extra cannot be installed on it, so the example and the service were never available there. Once the floor had moved, the linter replaced one name in `scoring.py` with a newer one that 3.10 does not have, `datetime.UTC`. The code as it stands therefore does not import on 3.10 at all. What was tried on each version is in the progress record.
 
 ### 7. The README says what a reader can reproduce
 

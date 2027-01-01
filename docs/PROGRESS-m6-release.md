@@ -9,10 +9,10 @@ Decisions are in [ADR 007](adr/007-release.md). What this milestone was proposed
 What the milestone shows, in short:
 
 - **The repository has a licence.** MIT, chosen by the author, for the code and the documents. The dataset is not covered and has its own terms.
-- **The training loop can be watched through the API.** `examples/watch_it_learn.py` trains one epoch at a time and, after each, saves the network, scores and evaluates it, serves it and asks it about three transactions. With seed 5 the smallest fraud of the validation part goes from a probability of 0.00001 after one epoch to 0.95 after twenty.
+- **The training loop can be watched through the API.** `examples/watch_it_learn.py` trains one epoch at a time and, after each, saves the network, scores and evaluates it, serves it and asks it about three transactions. With seed 5 the watched fraud, the first of seven with an amount of 0.00, goes from a probability of 0.00001 after one epoch to 0.95 after twenty. It is the slowest of the seven to be learnt.
 - **The project's own guard stopped the example, and was right to.** With the default seed the twentieth epoch wrote, byte for byte, the model whose test part was scored on 2026-12-29. The evaluation refused to choose for it a second time. Nothing was worked around: the published output uses another seed.
-- **Thirty-four statements that later work had made untrue were corrected**, four of them in the README.
-- **The Python versions the project claims are now the ones it is tried on**, here and on every push.
+- **Thirty-three findings of statements that later work had made untrue were corrected**, four of them in the README.
+- **The Python versions the project claims are now the ones it is tried on**: on this machine on 2027-01-01, and in continuous integration on every pull request and every push to `main`.
 
 Every figure in this record is a validation figure. No test row was read in this milestone, and no scoring script was run with `--part test`.
 
@@ -35,7 +35,7 @@ Every figure in this record is a validation figure. No test row was read in this
 |---|---|
 | `LICENSE` | The MIT licence |
 | `examples/watch_it_learn.py` | The loop, epoch by epoch, with the API asked after each |
-| `tests/test_watch_it_learn.py` | Eleven tests of the example, on small files in the dataset's format |
+| `tests/test_watch_it_learn.py` | Sixteen tests of the example, on small files in the dataset's format |
 | `docs/adr/007-release.md` | The decisions of this milestone |
 | `pyproject.toml` | The licence, in the form packaging tools read |
 | `.github/workflows/ci.yml` | The first and third job run once for every claimed Python version |
@@ -56,7 +56,7 @@ The complete output is in the README, under "Fifth result". In short, for the th
 
 | Transaction | Amount | After epoch 1 | After epoch 10 | After epoch 20 |
 |---|---|---|---|---|
-| The smallest fraud of the validation part | 0.00 | 0.00001, flagged by neither rule | 0.68407, flagged by both | 0.94913, flagged by both |
+| The smallest fraud of the validation part: the first of seven at 0.00 | 0.00 | 0.00001, flagged by neither rule | 0.68407, flagged by both | 0.94913, flagged by both |
 | The largest fraud | 2,125.87 | 0.00118, flagged by neither | 0.00008, by neither | 0.00008, by neither |
 | The largest genuine payment | 18,910.00 | below 0.000001, flagged by neither | the same | the same |
 
@@ -98,6 +98,22 @@ The validation scores of those nineteen epochs were then read to see how the 96 
 
 This is a choice of what to show, made on the validation part after looking at it. The rules need no model, and seed 5 was run only after they were fixed.
 
+### The smallest fraud is one of seven, and the slowest of them
+
+Seven frauds of the validation part have an amount of 0.00. The rule takes the first in the file's order. The independent check of this record looked at the other six, which had not been done before the output was put in the README. With seed 5, counted from each epoch's saved validation scores and its own choices:
+
+| The seven, in the file's order | First flagged by the single cut | First flagged by the expected-cost rule | Probability after epoch 20 |
+|---|---|---|---|
+| 1, the one watched | After epoch 10 | After epoch 10 | 0.949 |
+| 2 | After epoch 1 | After epoch 2 | 0.942 |
+| 3 | After epoch 1 | After epoch 2 | 0.948 |
+| 4 | After epoch 1 | After epoch 2 | 0.947 |
+| 5 | After epoch 1 | After epoch 2 | 0.826 |
+| 6 | After epoch 10 | After epoch 12 | 0.139 |
+| 7 | After epoch 1 | After epoch 3 | 0.845 |
+
+Five of the other six are found after the first epoch. The watched row shows that a fraud can be learnt late, and it is not how a fraud of 0.00 usually goes. The README now says so beside the output. The rule was not changed a second time: a rule picked because its row looks typical would be a third look at the same rows.
+
 ## Planted bugs
 
 Fourteen bugs were planted in the example, one at a time, and its tests run against each.
@@ -121,11 +137,13 @@ Fourteen bugs were planted in the example, one at a time, and its tests run agai
 
 The one miss: the tests trained with the default class weight of 1, under which leaving the weight out changes nothing. The tests now train with settings none of which is a default (class weight, batch size, weight decay, layer sizes, learning rate, seed). All fourteen are caught.
 
+The independent review then planted bugs of its own and found twelve more that the eleven tests of that moment let through. They are listed under Review. With the five tests added for them, all twenty-six are caught.
+
 ## Cleanup
 
 ### Statements that were no longer true
 
-A reader with no part in the work read every document, the workflow file and the docstrings in order, and reported 31 statements that later work had made untrue. Each was checked against the code or the later record before it was changed, and three more turned up on the way. All 34 are corrected. In the progress records the original sentence is kept and a dated note follows it, because a record says what was true when it was written.
+A reader with no part in the work read every document, the workflow file and the docstrings in order, and reported 31 findings, several of which name the same untrue statement in two or three places. Each was checked against the code or the later record before it was changed, and two more turned up on the way. All 33 are corrected. In the progress records a dated note follows the original sentence, because a record says what was true when it was written. There are three exceptions. Two sentences in the summary of the milestone 4 record, which that record's own tables contradict, were rewritten, each with a note that says what it said before. And the row for milestone 6 among the open items of the milestone 5 record was brought up to date, as such rows are.
 
 The four in the README, which a visitor reads first:
 
@@ -145,7 +163,7 @@ A second reader searched for definitions, flags, parameters and settings that no
 | Found | Done |
 |---|---|
 | A lint exception in `engine/optim.py` for a variable "for exercise 2". The exercise is written and the variable is used | Removed |
-| `python -m fraudnet.data.creditcard --help` started the real command, a download of 151 MB when the file is absent | The command now has a help text and refuses an unknown flag. Three tests |
+| `python -m fraudnet.data.creditcard --help` started the real command, a download of 151 MB when the file is absent | The command now has a help text and refuses an unknown flag. Four tests |
 | A tree model file, `model.pkl`, was ignored by git only under `runs/` | `*.pkl` is ignored everywhere, as `*.pt` and `*.npz` are |
 | The author's private notes folder was kept out of git by a setting of one clone only | Ignored by the repository itself |
 | Names a package re-exports that nobody imports from the package (all of `fraudnet.pytorch`, three others) | Kept. They are how a reader is meant to import, and cost nothing |
@@ -193,11 +211,118 @@ None of these was changed.
 
 Run on 2027-01-01 in the project's environment (Python 3.12.1, NumPy 2.5.5, PyTorch 2.14.1, scikit-learn 1.10.0, FastAPI 0.170.4, pydantic 2.14.4, uvicorn 0.58.0, httpx2 2.18.4).
 
-The fresh clone, the Python versions and the checks are being run as this is written. Their commands and results follow in the next commit on this branch.
+```
+python -m pytest -q         907 passed in 159 seconds
+ruff check                  All checks passed!
+ruff format --check         104 files already formatted
+```
+
+The suite had 887 tests before this milestone. The new ones are 16 for the example and 4 for the download command.
+
+### A fresh clone
+
+The branch was cloned into an empty folder on the same machine, a new virtual environment was made there with Python 3.12.1, and every command of the README was run as written, in the README's order. It is not "a machine that has never held the project": it is the same laptop, with nothing of the project but the clone. The libraries were installed fresh and came out newer than the project's own: NumPy 2.6.0, PyTorch 2.16.0 (the CPU build), FastAPI 0.170.9.
+
+| Command | What came out |
+|---|---|
+| `pip install -e ".[dev]"`, then `pytest` | Installed in 37 seconds. 566 passed, 28 skipped, in 80 seconds |
+| PyTorch (CPU build), `.[trees]`, `.[api]`, then `pytest` | 889 passed, 13 skipped, in 139 seconds. The skipped ones need the dataset, which was not there yet, or a graphics processor |
+| `python -m fraudnet.data.creditcard` | Downloaded 150,828,752 bytes, checksum verified: 284,807 transactions over 48.0 hours, 492 frauds (0.173%) |
+| `python -m fraudnet.train_engine` | Validation average precision 0.8520; 79 of 96 validation frauds caught at a probability of 0.5, 15 false alarms |
+| `python -m fraudnet.train_engine --hidden --run-dir runs/linear` | 0.8548; 61 of 96 caught, 2 false alarms |
+| `python -m fraudnet.train_torch` | 0.8589; 79 of 96 caught, 12 false alarms |
+| `python -m fraudnet.train_torch --resume` | Nothing was left to continue: it wrote the same result again |
+| `python -m fraudnet.pytorch.parity` | Largest difference in any weight after 20 epochs 2.2e-16; in an epoch's training loss, relative, 2.4e-16; validation average precision identical in every epoch |
+| `python -m fraudnet.train_trees` | 0.8258; 73 of 96 caught, 18 false alarms |
+| The three scoring scripts | Each wrote the scores of 47,445 validation rows, 96 of them frauds |
+| `python -m fraudnet.evaluate runs/engine runs/torch runs/trees --baseline runs/trees` | Cost at 0.5, at the cheapest cut and by the expected-cost rule: engine 5,889.21, 5,858.21 and 5,928.21; PyTorch 5,859.21, 5,839.21 and 5,547.73; trees 6,383.87, 5,514.73 and 5,872.32 |
+| `python -m fraudnet.serve`, then the README's request, run from the README's own text | `/health` names the model `3bc8b227…5404f3`. The answer is the README's, digit for digit: a logit of -7.2843345982181535 and a probability of 0.00016299523936662635, flagged by neither rule. `/model` gives 81 caught and 16 false alarms for the cut, 80 and 21 for the rule. `/docs` answers 200 |
+| `python examples/watch_it_learn.py`, with the default seed | Ran to the end: twenty epochs in 9.5 seconds. The model of its twentieth epoch is `3bc8b227…5404f3` again |
+| The README's "engine in a few lines" | Ran |
+
+- **The model the README names was trained again from nothing but the clone.** The clone's `train_engine` wrote a model file with the SHA-256 the README prints, on a newer NumPy than the one the README was written with, and the service gave the README's answer to the last digit. The figures of the trees match the README's table too, which has one tree model. That is one laptop. Another machine was not tried, and the model card does not promise the same bytes there.
+- **On a copy that has never scored its test part, the example runs to the end with the default seed.** That is what the README says, and it had not been tried until now.
+- **The first run after installing took longer than the README says.** `train_torch` took 18 seconds where the README says about 12, `parity` 22 where it says about 15, and `train_trees` 7 where it says about 3. Run a second time they took 11.7, 16.6 and 4.0 seconds. The README's times are for a machine that has run the commands before, and it is left as it is.
+- **After all of it the clone had no change for git to see.** Everything the commands write is ignored.
+
+Every figure in this table is a validation figure. Nothing was run with `--part test`, and the clone holds no log of test-part scorings.
+
+### The Python versions
+
+Each was tried in a new environment on this machine, with the whole suite, on 2027-01-01. "NumPy alone" is what the first job of continuous integration installs, and "with the `api` extra" what the third installs.
+
+| Python | NumPy | Installed | Result |
+|---|---|---|---|
+| 3.10.20 | 2.2.6 | NumPy alone | **571 passed, 1 failed**, on the code as it was before the floor moved. No longer claimed: see below |
+| 3.11.15 | 2.4.6 | NumPy alone | 572 passed, 22 skipped |
+| 3.11.15 | 2.4.6 | With the `api` extra | 640 passed, 19 skipped |
+| 3.12.1 | 2.5.5 | Everything: PyTorch, scikit-learn, FastAPI | The project's environment: the first block of this section |
+| 3.12.1 | 1.26.4, the lowest the project allows | NumPy alone | 572 passed, 22 skipped |
+| 3.13.12 | 2.6.0 | NumPy alone | 572 passed, 22 skipped |
+| 3.13.12 | 2.6.0 | With the `api` extra | 640 passed, 19 skipped |
+| 3.14.3 | 2.6.0 | NumPy alone | 572 passed, 22 skipped |
+| 3.14.3 | 2.6.0 | With the `api` extra | 640 passed, 19 skipped |
+
+These runs were made before the review added five tests to the example, so the counts with the `api` extra are five short of what the same environments give now.
+
+**Python 3.10 is no longer claimed.** The test that fails there is `test_serving_opens_the_three_files_of_the_run_and_never_the_dataset`. It records every file the service opens by putting a recording function in place of `open` and `io.open`, and on 3.10 `pathlib` keeps its own reference to the opener, so the reading of `metrics.json` and `evaluation.json` is not seen. The service did the same thing on 3.10 as elsewhere; it was the test's way of watching that did not work there. `pyproject.toml` now asks for 3.11, which is also the oldest version the `api` extra installs on. Python 3.10 reached the end of its life in October 2026.
+
+That result is of the code before the floor moved. With the floor at 3.11 the linter asked for `datetime.UTC` in place of `timezone.utc` in `scoring.py`, and 3.10 has no such name. The independent check ran the committed code on 3.10 and found that it no longer imports: six errors while the tests are collected. So 3.10 is not merely unclaimed. It does not work.
+
+**Not tried:** PyTorch and scikit-learn on any Python but 3.12. Anything on Linux or macOS on this machine; continuous integration runs on Linux. A version newer than 3.14.
+
+**Continuous integration with the new jobs** has not run as this is written: it runs when the branch is pushed and a pull request is opened. Its first result is added below when it is known.
+
+### What the passing tests establish, and what they do not
+
+- They establish that the example's loop trains the network `train_engine` trains, on small files: the weights after each epoch are equal, and the summaries are equal but for the folder's name and the time an epoch took. On the real data the same was seen once, by the hash of the model file.
+- They establish that the answers in the table are those of each epoch's own run, sent one to a request through the web layer, and that the printed table is the table of those answers.
+- They do not establish anything about the real data. No test reads it. The output in the README was produced once, by hand, and a change to the example is not checked against it.
+- They do not run without the `api` extra. Where FastAPI is not installed the sixteen tests of the example are skipped, so only the third job of continuous integration runs them.
 
 ## Review
 
-Not yet held. It follows the validation.
+Two readers with no part in the work read the first commit of the branch, each in a context of its own. One reviewed the change for defects and was told to plant bugs. The other checked what the repository now tells a stranger against the evidence on disk. Both were asked for correctness and for gaps against the stated requirements, and not for style.
+
+### The review of the change
+
+Its verdict was that changes were needed: the code did what it claimed, apart from one error path, and the tests let too much through. It ran every bug below on a copy of the example and saw the eleven tests of that moment pass.
+
+| | Finding | What was done |
+|---|---|---|
+| 1 | **Nothing tested the table the example prints**, which is its whole output. The tests passed with every line repeating the first epoch, with the lines never printed, with them printed where nobody sees them, with "a fraud" and "genuine" exchanged, and with the three names in reverse order | One new test reads what `main` prints and compares the list of what is watched, the heading and every line with the epochs returned and with the three rows picked by hand |
+| 2 | **Nothing tested that the web layer is asked, one transaction to a request.** The tests passed when the answers were built from `Scorer` without FastAPI, which ADR 007 rules out, and when all three were sent in one request | One new test records every request: six for two epochs, each to `/score` with one transaction, and each answer kept is the one the web layer gave |
+| 3 | **Nothing tested that the project's refusal stops the example.** With the refusal caught and the loop going on, every test passed, though `CLAUDE.md` says it is never to be worked around | One new test writes a log entry by hand for the second epoch's model, just before that epoch is evaluated. The example must stop there with the refusal, leave that epoch without an evaluation, and not start a third. No test row is scored for it |
+| 4 | **The order in which a run is saved was not tested here.** Writing the summary before the model passed every test | Two new tests, like those of `train_engine`: a failure while the summary is written leaves the model and no summary, and a failure while the model is saved leaves the earlier model and no summary |
+| 5 | **A missing test-client library gave a traceback, not the message that says what to install.** Starlette raises `RuntimeError` for it, and the example caught `ImportError` only | Both are caught |
+| 6 | **Ties were tested for frauds only, and the prices printed under the table were not tied to the prices used** | The tie test covers the genuine payments. The example now holds the two prices in one place, and the new test of the table compares the printed prices with each epoch's `evaluation.json` |
+| 7 | **The README said all the learning in the project happens in the engine's loop.** The PyTorch network learns in a loop of its own, and the trees in scikit-learn | The sentence now speaks of the from-scratch network |
+
+What the review confirmed without a finding: on the real data with seed 5, the model of the twentieth epoch is byte for byte the file `train_engine` writes; the test part is not read, and the log of its scorings was the same file before and after; the table in the README matches a fresh run of seed 5 but for the time taken; the download command is unchanged when no flag is given; the time format of the log is unchanged; the package builds with the licence and the new floor, and the workflow file is valid.
+
+The sixteen tests now catch all twenty-six planted bugs.
+
+### The check of what a stranger is told
+
+Its verdict was also that changes were needed. Every measured figure held: all twenty lines of the README's table, both model hashes, the four quoted limits, the counts for epochs 1, 10 and 20, the counts of tests, commits, pull requests and merge commits, every link, and the licence text, which is the standard one. None of the twenty models of seed 5 is among the sixteen in the log. What did not hold were sentences that said more than the evidence.
+
+| | Finding | What was done |
+|---|---|---|
+| 1 | **"On 3.10 one test fails, and the fault is in the test" was false of the committed code.** The same commit had put `datetime.UTC` into `scoring.py`, which 3.10 does not have. On 3.10 the code no longer imports | ADR 007 and this record now say that the result is of the code before the floor moved, and that 3.10 does not work now |
+| 2 | **"Picked by their amounts alone" hid a tie.** Seven validation frauds share the amount 0.00, the file's order decides which is shown, and the one shown is the slowest of the seven to be learnt | Confirmed, and counted again: see "The smallest fraud is one of seven". The README says it beside the output, and ADR 007, `CLAUDE.md` and this record name the tie |
+| 3 | **The README pointed to this record for what was tried on which Python version, and the record did not have it yet** | It has it now: see Evidence |
+| 4 | **"On every push" was wrong twice.** The workflow runs on pull requests and on pushes to `main`, and the jobs for the other versions had never run | The wording is corrected in the README, ADR 007, `pyproject.toml` and this record. The first run is recorded under Evidence when it is known |
+| 5 | **"The original sentence is kept and a dated note follows" was not true of three places** in the records of milestones 4 and 5 | The Cleanup section now names the three exceptions |
+| 6 | **"The seeds the tables name": no table in the README names its seeds**, and two checks in it have no command | The README gives the seeds, 0 to 4, and says which two checks are described in the progress records only |
+| 7 | **"The whole suite has passed on every claimed version" was too much.** The tests that need PyTorch or scikit-learn ran on 3.12 only | ADR 007 and `pyproject.toml` say which tests ran where |
+| 8 | **"Can be trained again by anyone" rested on one laptop**, and the model card declines to promise that | The sentence now says what was done and where |
+| 9 | **One test needs more than 6 GB of memory.** `test_a_random_ranking_scores_about_a_half_whatever_the_fraud_rate`, at a fraud rate of a half, compares 20,000 frauds with 20,000 genuine rows. It failed in two of the reviewer's five runs when they ran side by side | Measured here: a peak of 6.33 GB for that one call, 1.19 GB at a rate of 0.05. The test now uses fewer rows where the frauds are many (4,000 and 12,000), which leaves the tolerance about five standard deviations wide or more in the two cases that changed; the peak is 0.06 GB. `roc_auc`, the author's exercise 7, is not touched. On the real validation part it compares 96 frauds with 47,349 genuine rows and needs little |
+
+Finding 9 looked like a reason why the whole suite sometimes takes three times as long as at other times, which the milestone 5 record left unexplained. On this machine it is not: the suite took 160 seconds before the test was made smaller and 159 after. A machine short of memory was not tried.
+
+### What a review of tests is worth
+
+Milestone 5 ended on a test that carved out the awkward case. This one ended on tests that checked everything the example returns and nothing it shows. The example's purpose is what it prints, and a person reads the table, not the list the function hands back. The fourteen bugs planted first were all in what the example computes; none was in what it prints, because whoever wrote the tests and the bugs had the same blind spot.
 
 ## Decisions made during implementation
 

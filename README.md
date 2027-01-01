@@ -143,7 +143,7 @@ The [model card](MODEL_CARD.md) gives the model's figures, each with the part it
 
 ## Fifth result: watching it learn, through the API
 
-All the learning in this project happens in one loop of eight lines, [`train_one_epoch`](src/fraudnet/training.py), shown here without its docstring and type hints:
+The from-scratch network does all its learning in one loop of eight lines, [`train_one_epoch`](src/fraudnet/training.py), shown here without its docstring and type hints:
 
 ```python
 def train_one_epoch(model, optimizer, x, y, batch_size, rng, pos_weight=1.0):
@@ -231,7 +231,8 @@ Every figure here is a validation figure, and the two decisions rest on the two 
 - **The largest genuine payment is never flagged**, by either rule. The expected-cost rule weighs the amount, and under the two assumed prices it would stop a payment of 18,910.00 at a probability above 0.0005. The network never gave it more than 0.000001.
 - **Every line is a complete model.** The script leaves twenty run folders, each with that epoch's network, its own calibration and its own cut. `python -m fraudnet.serve --run-dir runs/watch/epoch-01` serves the network as it was after one epoch.
 - **The loop in the example is the loop of `train_engine`, to the byte.** With the default seed, 0, the twentieth epoch wrote a model file with the same SHA-256 as the seed 0 run of milestone 4, and the project stopped the example there: that model's test set was scored on 2026-12-29, so its choices may not be made a second time, in any folder. That is why the output above is from seed 5, which was run once and is shown as it came out. A copy of the repository that has never scored its test set runs to the end with the default seed.
-- **The three rows are picked by their amounts alone, and the pick was changed once.** The first choice had the first fraud in the file's order in place of the smallest. With seed 0 it showed three rows on which nothing ever happens, because that fraud is also one the network never finds.
+- **The three rows are picked by amount, and the pick was changed once.** The first choice had the first fraud in the file's order in place of the smallest. With seed 0 it showed three rows on which nothing ever happens, because that fraud is also one the network never finds.
+- **The smallest fraud is one of seven, and not a typical one.** Seven frauds of the validation set have an amount of 0.00, and the one watched is the first of them in the file. Five of the other six are flagged by the single cut after the first epoch already, and by the expected-cost rule after the second or third. The row shows that a fraud can be learnt late. It does not show how quickly a fraud of this kind is usually found.
 
 The API is asked inside the script's own process, through FastAPI's test client: the checks, the handlers and the JSON of the service, with no port opened. The tests compare each epoch's folder with what `train_engine --epochs N` writes, weight for weight. The details are in the [milestone 6 progress record](docs/PROGRESS-m6-release.md).
 
@@ -298,12 +299,12 @@ It needs the dataset and the `api` extra, and is described under "Fifth result" 
 
 ## What you can reproduce
 
-- **Everything measured on the training and validation sets.** The commands above train, score and evaluate with the seeds the tables name, and a seed reproduces a run exactly. The figures in this README came from one laptop; the last digits of a floating-point result can differ on another processor or with another version of NumPy, and that was not tried.
+- **What was measured on the training and validation sets.** The tables give means over seeds 0 to 4, and a seed reproduces a run exactly: the commands above train, score and evaluate one seed, and `--seed` and `--run-dir` give the others. Two checks have no command of their own, the 47,445 transactions sent through the service and the count of the 16 frauds; the progress records of milestones 5 and 4 say how each was made. The figures in this README came from one laptop. In a fresh clone on that laptop, with newer versions of NumPy and PyTorch, the engine's model of seed 0 came out the same file, byte for byte, and the service gave the answer printed above to the last digit. Another processor was not tried, and the last digits of a floating-point result can differ there.
 - **The agreement between the two implementations.** `python -m fraudnet.pytorch.parity` trains both side by side and prints how far apart they end.
 - **The tests**, with no dataset and no graphics processor: `pytest` builds small files in the dataset's format.
 - **Not the test-set figures as they stand here.** The one measurement on the test set was made once, on the author's copy, and its log is a file beside the author's dataset, copied into the [milestone 4 progress record](docs/PROGRESS-m4-evaluation.md). The code lets you score the test set of your own copy (`--part test`, after the validation set has been evaluated), and it will write a log of your own. That is an opening of your own: it can be compared with the figures here, and it does not repeat them as a fresh measurement would, because the figures are now known.
 
-The project asks for Python 3.11 or newer. Continuous integration runs the tests on 3.11, 3.12, 3.13 and 3.14 on every push; PyTorch and scikit-learn are tried on 3.12 only. The [milestone 6 progress record](docs/PROGRESS-m6-release.md) says what was tried where.
+The project asks for Python 3.11 or newer. Continuous integration runs the tests that need NumPy alone, and those of the API, on 3.11, 3.12, 3.13 and 3.14, on every pull request and every push to `main`. The tests that need PyTorch or scikit-learn run on 3.12 only. The [milestone 6 progress record](docs/PROGRESS-m6-release.md) says what was tried where.
 
 ## The engine in a few lines
 

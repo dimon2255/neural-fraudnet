@@ -76,7 +76,9 @@ try:
     from fastapi.testclient import TestClient
 
     from fraudnet.serve import create_app
-except ImportError as error:  # FastAPI, or the library its test client runs on, is missing
+except (ImportError, RuntimeError) as error:
+    # FastAPI is missing (ImportError), or the library its test client runs on is
+    # (Starlette raises RuntimeError for that).
     raise SystemExit(
         'This example asks the scoring API. Install its libraries first: pip install -e ".[api]"'
     ) from error
@@ -245,6 +247,9 @@ def main(argv: Sequence[str] | None = None) -> list[Epoch]:
     watched = choose_watched(transactions, args.time_of_day)
     train, validation = data.train, data.validation
     pos_weight = resolve_pos_weight(args.pos_weight, train.y)
+    # The two assumed prices. Every epoch is evaluated with them, and the last
+    # lines printed name them.
+    costs = Costs()
 
     print_data(data)
     print(f"seed {args.seed}, hidden layers {list(args.hidden)}")
@@ -287,7 +292,7 @@ def main(argv: Sequence[str] | None = None) -> list[Epoch]:
             score_engine.main(["--run-dir", str(run_dir)], data=data)
 
         # 4. Choose this epoch's calibration and cut on those scores.
-        evaluate_validation(run_dir, Costs())
+        evaluate_validation(run_dir, costs)
 
         # 5. Serve it, and ask.
         epoch = Epoch(result=history[-1], run_dir=run_dir, answers=ask_the_api(run_dir, watched))
@@ -300,8 +305,8 @@ def main(argv: Sequence[str] | None = None) -> list[Epoch]:
     )
     print("cut: the single cut chosen on validation. rule: the expected-cost rule, which rests")
     print(
-        f"on two assumed prices ({Costs().false_alarm:g} for a false alarm, the amount plus "
-        f"{Costs().missed_fraud_fee:g} for a missed fraud)."
+        f"on two assumed prices ({costs.false_alarm:g} for a false alarm, the amount plus "
+        f"{costs.missed_fraud_fee:g} for a missed fraud)."
     )
     for epoch in (epochs[0], epochs[-1]) if len(epochs) > 1 else epochs:
         print(f"\nthe API's answer about the {watched[0].name} after epoch {epoch.result.epoch}:")
