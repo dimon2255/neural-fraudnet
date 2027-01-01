@@ -24,9 +24,9 @@ Every figure in this record is a validation figure. No test row was read in this
 | 2 | The licence | Done |
 | 3 | The example: the loop with the API's answers | Done |
 | 4 | Cleanup: statements that are no longer true, and what nothing uses | Done |
-| 5 | Validation: a fresh clone, and the Python versions | See Evidence |
+| 5 | Validation: a fresh clone, the Python versions, and continuous integration | Done: see Evidence |
 | 6 | What would become public, read once | Done. One finding, left to the author |
-| 7 | An independent review of the whole repository | See Review |
+| 7 | Two independent reviews: of the change, and of what a stranger is told | Done. Both asked for changes, and all were made: see Review |
 | 8 | Making the repository public, and reading the public page | The author's |
 
 ## What was built
@@ -271,7 +271,17 @@ That result is of the code before the floor moved. With the floor at 3.11 the li
 
 **Not tried:** PyTorch and scikit-learn on any Python but 3.12. Anything on Linux or macOS on this machine; continuous integration runs on Linux. A version newer than 3.14.
 
-**Continuous integration with the new jobs** has not run as this is written: it runs when the branch is pushed and a pull request is opened. Its first result is added below when it is known.
+### Continuous integration
+
+The new jobs ran for the first time on 2027-01-01, on pull request 5, for the commit `9a2978f`. All nine passed on that first run, on GitHub's Linux machines. It is the first run of this project's code on Python 3.11, 3.13 and 3.14 anywhere but the machine it was written on.
+
+| Job | Python | Result |
+|---|---|---|
+| Lint, and tests with NumPy alone | 3.11, 3.12, 3.13, 3.14 | On each: both lint checks pass, 566 passed, 28 skipped |
+| Tests with PyTorch and scikit-learn | 3.12 | 821 passed, 16 skipped, with NumPy 2.6.0, PyTorch 2.16.0 (the CPU build) and scikit-learn 1.10.0 |
+| Tests of the scoring API, with FastAPI and without PyTorch | 3.11, 3.12, 3.13, 3.14 | On each: 639 passed, 25 skipped, with FastAPI 0.170.9, pydantic 2.14.4, uvicorn 0.58.0 and httpx2 2.18.4 |
+
+The skipped tests are the ones that need a library the job leaves out, the dataset, or a graphics processor. The sixteen tests of the example run in the third job only.
 
 ### What the passing tests establish, and what they do not
 
