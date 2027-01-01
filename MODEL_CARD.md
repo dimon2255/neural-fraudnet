@@ -129,7 +129,7 @@ python -m fraudnet.data.creditcard     # download the file and verify its checks
 python -m fraudnet.train_engine        # train: seed 0 unless --seed says otherwise
 python -m fraudnet.score_engine        # score the validation part
 python -m fraudnet.evaluate runs/engine
-python -m fraudnet.serve               # needs: pip install -e ".[api]", on Python 3.11 or newer
+python -m fraudnet.serve               # needs: pip install -e ".[api]"
 ```
 
 One thing differs on the author's machine. The model of seed 0 has had its test part scored there, so its choices are frozen and `evaluate` refuses to make them again, in any folder. A run of seed 0 trained anew there cannot be evaluated a second time, and the model is served from the folder that holds its frozen evaluation, `runs/m4/engine-seed0`. On a machine where the test part has never been scored, the five commands work as written.

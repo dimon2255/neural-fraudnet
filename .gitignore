@@ -19,3 +19,7 @@ dist/
 /runs/
 *.pt
 *.npz
+*.pkl
+
+# Private study notes kept beside the project. They are not part of it.
+/.study/

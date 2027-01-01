@@ -1,5 +1,7 @@
 [build-system]
-requires = ["setuptools>=68"]
+# 77 is the first setuptools that reads the licence as written below (one name and a
+# list of files). pip fetches the build tools itself, so nothing has to be upgraded by hand.
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +9,13 @@ name = "fraudnet"
 version = "0.1.0"
 description = "Card fraud detection with a neural network built twice: from scratch in NumPy, then in PyTorch."
 readme = "README.md"
-requires-python = ">=3.10"
+# The code's licence. The dataset is not part of this project and has its own terms:
+# see "Data attribution" in the README.
+license = "MIT"
+license-files = ["LICENSE"]
+# 3.11 is the oldest version the whole test suite has passed on, and the oldest the
+# `api` extra can be installed on. Continuous integration tries 3.11 to 3.14 on every push.
+requires-python = ">=3.11"
 dependencies = ["numpy>=1.26"]
 
 [project.optional-dependencies]
@@ -22,9 +30,7 @@ trees = ["scikit-learn>=1.3"]
 # what FastAPI's test client runs on: the API's tests need it, the service does not.
 # The floors are the versions it was written and checked against (FastAPI 0.170.4,
 # uvicorn 0.58.0, httpx2 2.18.4, on Python 3.12). Older ones were not tried.
-# This extra needs Python 3.11 or newer, because those three libraries do. On Python
-# 3.10, which the rest of the project supports, installing it fails with "no matching
-# distribution"; everything but the web layer and its tests still works there.
+# Those three libraries need Python 3.11 or newer, which is also the project's floor.
 api = ["fastapi>=0.170", "uvicorn>=0.58", "httpx2>=2.18"]
 
 [tool.setuptools.packages.find]

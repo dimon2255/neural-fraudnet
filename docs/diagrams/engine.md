@@ -43,4 +43,4 @@ flowchart TD
     tests --> gradcheck
 ```
 
-Everything rests on `tensor.py`. PyTorch appears only in the tests, as the reference the engine is compared with.
+Everything rests on `tensor.py`. The engine does not use PyTorch. Its tests do, as the reference the engine is compared with.

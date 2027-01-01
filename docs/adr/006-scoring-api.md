@@ -8,7 +8,7 @@ Proposed, 2026-12-29. Built as described below. The repository's author has not 
 
 Four milestones produced a trained network, a way to measure it, and one honest measurement on rows that no choice was made on. None of that can be used by anything but the project's own scripts. A model that is only ever scored from a file of rows prepared by the training code has not met the problem every model meets when it is put to use: the transaction arrives alone, as raw values, from a caller who knows nothing about scalers or logits.
 
-The [README](../../README.md) has listed the fifth milestone since the start as "packaging: continuous integration, a scoring API, a model card". Continuous integration was brought forward into milestone 4. This record settles the other two, and what the tests on every push have to cover now.
+The [README](../../README.md) has listed the fifth milestone since the start as "packaging: continuous integration, a scoring API, a model card". Continuous integration was brought forward into milestone 3. This record settles the other two, and what the tests on every push have to cover now.
 
 Three facts shape the design.
 
@@ -61,5 +61,5 @@ Three facts shape the design.
 - The comparison of feature names at start-up catches a run whose list of features differs from what the code now builds. It does not catch a change in how a feature of the same name is computed. The test that compares API scores with the scores file does, for the code as it is when the test runs.
 - The drift monitor counts in memory. Restarting the service empties it, and two copies of the service would each count their own share.
 - Anyone who can reach the port can use the API. It must not be put on a network as it is.
-- The `api` extra needs Python 3.11 or newer, because the versions of FastAPI, uvicorn and httpx2 it was checked against do. The rest of the project still runs on Python 3.10.
+- The `api` extra needs Python 3.11 or newer, because the versions of FastAPI, uvicorn and httpx2 it was checked against do. The rest of the project still runs on Python 3.10. (That sentence had not been tried when it was written. Tried on 2027-01-01, Python 3.10 passed all tests but one, and the project's floor was then raised to 3.11: see [ADR 007](007-release.md) and the milestone 6 record.)
 - On the author's machine the model of seed 0 can be served only from the folder that holds its frozen evaluation. Its test part has been scored, so `evaluate` will not write an `evaluation.json` for it again, and a run of the same seed trained anew has the same model.

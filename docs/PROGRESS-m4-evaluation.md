@@ -10,7 +10,7 @@ What the test part shows, in short:
 
 - **The network does not beat a single linear layer on rows that no choice was made on.** Average precision is 0.80 for both, against 0.86 on validation. Part of that drop is the lower fraud rate of the test part; the figures are 0.04 below what the rate alone predicted, which is inside their intervals.
 - **The trees are behind, and here the interval says so.** They score 0.73, and the interval of their difference from each of the other fifteen models lies wholly above zero. On validation the same comparison was at the edge.
-- **The correction of the probabilities carried over; the expectation about it did not.** It lowers every model's loss on the test part. The corrected probabilities were expected to count too many frauds and count slightly too few.
+- **The correction of the probabilities carried over; the expectation about it did not.** It lowers every model's loss on the test part. The corrected probabilities were expected to count too many frauds, about 187 where there were 115. For the networks and the linear layer they count too few, between 94 and 102, and for the trees slightly too many, 118 (corrected on 2027-01-01: the sentence said slightly too few, for every model).
 - **The expected-cost rule did better than the single cut frozen on validation**, in 13 of the 15 network and linear runs, and its cost was far steadier across seeds. With it every model brings the cost of fraud to a little over a quarter of what doing nothing costs, under the two assumed prices.
 
 What the validation part shows, in short:
@@ -18,7 +18,7 @@ What the validation part shows, in short:
 - **The network does not beat the simpler models at ranking.** Average precision is 0.859 for the network, 0.856 for a single linear layer and 0.826 for gradient-boosted trees. The first two cannot be told apart. Whether the trees are really behind stays open: the interval that exercise 8 added puts the gap of 0.03 at the edge of what 96 frauds can show.
 - **Every model's probabilities are off, and two numbers fitted on validation repair most of it.** The network expects 126 to 134 frauds where there were 96. The linear layer expects 1,587. After the correction the linear layer's loss is the same as the network's.
 - **Under the assumed costs, a cut chosen by cost saves a little over half of what fraud would cost unchecked, with any of the models.** Flagging nothing costs 12,396. The best single cut brings that to about 5,850 for the network and the linear layer and 5,515 for the trees.
-- **The comparison of costs rests on one or two frauds.** Half of the fraud money in the validation part is in 16 of its 96 frauds, and those are the ones every model ranks low. The trees' whole advantage in cost is one fraud of 571.48.
+- **The comparison of costs rests on one or two frauds.** Half of the fraud money in the validation part is in 16 of its 96 frauds, the ones that one network (PyTorch, seed 0) ranks below its 100 highest-scored transactions. The trees' cut catches four of those 16: three of 1.00 each, and one of 571.48, which is the trees' whole advantage in cost (corrected on 2027-01-01: the sentence said that every model ranks the 16 low. The count of four was read from the saved validation scores).
 
 ## Phases
 
@@ -60,7 +60,7 @@ The settings were therefore searched, on the validation part, which is how the n
 \* Broken: the validation loss is above 0.2, where every other setting is between 0.0035 and 0.0051.
 
 - **Twelve of the 54 are broken, and all twelve have no penalty.** With a penalty of 1 or 10, none is.
-- **Three are within 0.01 of the best** (0.835): a learning rate of 0.1, a penalty of 1 and 31 leaves, with 100, 200 or 400 trees. The rule picks 100 trees, which is the library's defaults with one setting changed. That is the setting in bold, and it is the default of `train_trees`.
+- **Three are within 0.01 of the best** (0.835): a learning rate of 0.1, a penalty of 1 and 31 leaves, with 100, 200 or 400 trees. The rule picks 100 trees, which is the library's defaults with one setting changed. (Corrected on 2027-01-01: two settings are changed. Early stopping is also switched off, where the library's default would switch it on for this many training rows.) That is the setting in bold, and it is the default of `train_trees`.
 - **Nothing in this training is random.** Two runs gave the same score for every validation row, and here also the same model file, byte for byte. The review found that the file's bytes do change with the number of processor threads, while the scores do not.
 - **Scaling makes no difference to it.** Trained on unscaled features, the model gave the same scores to the last digit.
 
@@ -89,7 +89,7 @@ If a model's probabilities are honest, they add up to about the number of frauds
 | Linear layer | 1,587 (1,583 to 1,596) | 0.03450 | 0.00320 | 3.51 | +3.79 |
 | Gradient-boosted trees | 93.5 | 0.00439 | 0.00359 | 0.62 | −1.46 |
 
-The correction is Platt scaling: corrected logit = slope × logit + intercept, fitted on the validation part. After it, the expected frauds are 96.0 for every model. That is no achievement: the fit makes it so on the rows it is fitted on. The test part will say what the correction is worth.
+The correction is Platt scaling: corrected logit = slope × logit + intercept, fitted on the validation part. After it, the expected frauds are 96.0 for every model. That is no achievement: the fit makes it so on the rows it is fitted on. The test part will say what the correction is worth. (It did, on 2026-12-29: see "The one measurement on the test part" below.)
 
 - **The network sees a third too many frauds.** The table below shows where: in the three lowest bands its probabilities are five to eight times too high, and it never gives any transaction more than 0.9.
 - **The linear layer's probabilities are useless as they come, and its ranking is as good as the network's.** It expects 16 times the frauds there were. Two numbers repair it: its corrected loss, 0.00320, is the network's. Ranking and calibration are different properties, and this is the clearest case of it in the project.
@@ -384,7 +384,7 @@ Whole-command times on this machine, each measured twice: `train_trees` 3.0 seco
 
 **What they do not establish**
 
-- **Anything about the test part.** No test and no command in this record has read its rows.
+- **Anything about the test part.** No test and no command in this record has read its rows. (True when this was written, on 2026-12-27. Sixteen models were each scored on those rows once, on 2026-12-29: see "The one measurement on the test part" above.)
 - **That the guard cannot be got around.** It guards the documented commands. Deleting both `scores-test.npz` and the log unfreezes the choices, and deleting the log hides a scoring. A model trained on a copy of the dataset file under another name has the copy's log. ADR 005 lists these limits.
 - **Agreement with scikit-learn on another version.** The comparison ran against 1.10.0 here, and CI installed the same version. The `trees` extra allows scikit-learn from 1.3, and the branch of the reference test written for the older `LogisticRegression` interface has never run.
 - **That the cost assumptions are reasonable.** They are two round numbers.

@@ -26,7 +26,7 @@ Two small pieces were deliberately left unwritten as exercises. The repository a
 
 ## Results
 
-All figures are for the validation part: 47,445 transactions from hours 24 to 36, of which 96 are fraud. The test part has not been scored.
+All figures are for the validation part: 47,445 transactions from hours 24 to 36, of which 96 are fraud. The test part has not been scored. (True when this was written. The test part was scored once, on 2026-12-29: see the [milestone 4 record](PROGRESS-m4-evaluation.md).)
 
 The measure is average precision, the area under the precision-recall curve. It is used because accuracy is uninformative here: a model that flags nothing is 99.8% accurate. A random ranking scores about the fraud rate, 0.002, and a perfect one scores 1.
 
@@ -148,7 +148,7 @@ What this evidence does not establish:
 
 - **Performance on unseen data in the strict sense.** Validation figures guided the choice of settings. The untouched test part is for that, in milestone 4.
 - **That the result would hold on other days.** The file covers two days; see the limits in [ADR 003](adr/003-dataset.md).
-- **Anything about cost.** No threshold has been chosen and no cost of a missed fraud or a false alarm has been set.
+- **Anything about cost.** No threshold has been chosen and no cost of a missed fraud or a false alarm has been set. (True when this was written. Milestone 4 assumed a price for each and chose a cut by cost, on 2026-12-27: see the [milestone 4 record](PROGRESS-m4-evaluation.md).)
 - **A comparison with gradient-boosted trees or with PyTorch.** Those are milestones 4 and 3.
 
 Two parts of the evidence came from one-off scripts that are not in the repository: the comparison of sixteen settings, and the bootstrap intervals. The comparison can be repeated with the training script's flags (`--weight-decay`, `--pos-weight`, `--hidden`, `--epochs`, `--batch-size`, `--lr`); the bootstrap cannot be repeated without rewriting it.
@@ -180,7 +180,7 @@ Limits on this evidence:
 - The planted-bug script was a one-off run outside the repository; it is not part of the test suite.
 - The two exercise functions were written after the review and the planted-bug run, so neither covers them. Their evidence is the eighteen tests described under Evidence and, for the early-stopping rule, the two one-off checks described there.
 - The reviewer did not read the README, this record or the diagrams, and did not verify the licence wording or the figures for the three datasets that were not chosen.
-- Average precision was checked against a direct implementation of its definition, by the tests and separately by the reviewer, and not against scikit-learn, which is not installed.
+- Average precision was checked against a direct implementation of its definition, by the tests and separately by the reviewer, and not against scikit-learn, which is not installed. (True when this was written. Milestone 4 added scikit-learn as an optional extra, and `tests/evaluation/test_sklearn_reference.py` now checks average precision against it, to a relative tolerance of 1e-12.)
 
 ## Decisions made during implementation
 

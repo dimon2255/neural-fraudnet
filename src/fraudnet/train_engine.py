@@ -9,8 +9,8 @@ Each run prints one line per epoch and writes two files to its run folder:
 `model.npz` (the weights and the scaler). The same seed gives the same run.
 
 Only the training and validation parts of the data are used here. The test
-part is split off and left alone until the evaluation milestone, so that the
-choices made while training cannot be tuned to it.
+part is split off and only its row count is read, so that the choices made
+while training cannot be tuned to it.
 
 `train_torch` is the same script for the PyTorch network. The parts the two
 have in common are in `runs.py`.

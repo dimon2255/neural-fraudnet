@@ -22,7 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections.abc import Callable, Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -173,7 +173,7 @@ def _record_opening(data_path: Path, run_dir: Path, summary: dict, model_sha256:
     """Add a line to the log of test-part scorings and return how many it now holds."""
     log = openings_log(data_path)
     entry = {
-        "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "time": datetime.now(UTC).isoformat(timespec="seconds"),
         "run_dir": str(run_dir),
         "implementation": summary["implementation"]["name"],
         "model_sha256": model_sha256,

@@ -17,7 +17,8 @@ the model's score is the sum of the leaves a row lands in. That sum is a
 logit, as the network's output is.
 
 The model is scikit-learn's `HistGradientBoostingClassifier`. Its defaults
-are kept, with one exception that matters: see `--l2`.
+are kept, with two exceptions that matter: early stopping is off, and large
+leaf values are penalised (`--l2`). See `build_model` for both.
 
 Each run writes two files to its run folder: `metrics.json` and `model.pkl`.
 Nothing in the training is random, so there is no seed: the same data gives
@@ -101,7 +102,7 @@ def build_model(args: argparse.Namespace) -> HistGradientBoostingClassifier:
     `random_state` is set all the same, so that a setting which does draw at
     random would do so repeatably.
 
-    The one default that is changed is `--l2`, from 0 to 1. A leaf's value is
+    The one flag with a changed default is `--l2`, from 0 to 1. A leaf's value is
     a sum over its rows divided by a measure of how unsure the model still is
     about them. In a leaf of rows the model is already sure about, that
     divisor is close to zero and the value can become enormous; with one

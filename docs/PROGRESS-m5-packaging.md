@@ -275,13 +275,13 @@ Beyond [ADR 006](adr/006-scoring-api.md):
 | Exercise 10: `population_stability_index` in `src/fraudnet/monitoring.py` | Done on 2026-12-31. Its eleven tests run as ordinary tests. Behind `serve --drift` |
 | The decisions of ADR 006 | Proposed. To be confirmed or changed by the author |
 | The third CI job | Done. It passed on its first run on GitHub, on 2026-12-30, with the other two |
-| Milestone 6: release | Added to the roadmap on 2026-12-30. Not started. See "Next" |
+| Milestone 6: release | Added to the roadmap on 2026-12-30. Started on 2027-01-01: see the [milestone 6 record](PROGRESS-m6-release.md) |
 
 To check an exercise: `python -m pytest tests/test_exercises_9_and_10.py -v`.
 
 ## Next
 
-Milestone 6 comes next. The author added it to the roadmap on 2026-12-30: a final cleanup, a validation of the whole, and making the repository public. It has not started, and it gets a progress record of its own when it does.
+Milestone 6 comes next. The author added it to the roadmap on 2026-12-30: a final cleanup, a validation of the whole, and making the repository public. It has not started, and it gets a progress record of its own when it does. (It started on 2027-01-01. Its record is [here](PROGRESS-m6-release.md), and says what became of each item below.)
 
 The list below is a first proposal for what it holds, written on the day the milestone was added. It is the author's to change.
 
